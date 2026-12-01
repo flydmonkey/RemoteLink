@@ -24,13 +24,19 @@ jobs:
       - uses: actions/checkout@v5
       - run: npm ci
       - run: bash ./scripts/copy-novnc-core.sh
-      - name: Run browser tests with a stereo audio output
+      - name: Prepare audio and test output
         run: |
           apt-get update
           apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          dbus-uuidgen --ensure=/etc/machine-id
+          chown pwuser .
+          install -d -o pwuser -g pwuser test-results
+      - name: Run browser tests with a stereo audio output
+        shell: runuser -u pwuser -- env HOME=/home/pwuser bash -e {0}
+        run: |
           export PULSE_RUNTIME_PATH="$(mktemp -d)"
           export PULSE_SERVER="unix:${PULSE_RUNTIME_PATH}/native"
-          pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
+          pulseaudio -n --daemonize=yes --log-target=stderr --exit-idle-time=-1 \
             --load=module-native-protocol-unix \
             --load="module-null-sink sink_name=remotelink_test channels=2 rate=48000"
           trap 'pulseaudio --kill' EXIT
