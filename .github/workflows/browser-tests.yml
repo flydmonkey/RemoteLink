@@ -15,19 +15,19 @@ concurrency:
 jobs:
   playwright:
     runs-on: ubuntu-24.04
+    container:
+      # Match the browsers used by the Playwright version in package-lock.json.
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
       - run: npm ci
       - run: bash ./scripts/copy-novnc-core.sh
-      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Run browser tests with a stereo audio output
         run: |
-          sudo apt-get install -y pulseaudio pulseaudio-utils
+          apt-get update
+          apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
           export PULSE_RUNTIME_PATH="$(mktemp -d)"
           export PULSE_SERVER="unix:${PULSE_RUNTIME_PATH}/native"
           pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
