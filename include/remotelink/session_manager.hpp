@@ -15,8 +15,8 @@
 namespace remotelink {
 class RdpFrameSource;
 class Session;
-class WebRtcServer;
-class WebRtcVideoSink;
+class WebSocketServer;
+class WebSocketVideoSink;
 
 class SessionManager {
 public:
@@ -50,7 +50,7 @@ public:
         std::string username;
         std::string reason;
     };
-    SessionManager(WebRtcServer& server, std::vector<TargetConfig> targets,
+    SessionManager(WebSocketServer& server, std::vector<TargetConfig> targets,
                    std::string allowed_hosts, std::filesystem::path audit_path = {});
     ~SessionManager();
     bool start(const std::string& peer_id, const std::string& target_id,
@@ -82,7 +82,7 @@ public:
 
 private:
     struct ManagedSession;
-    WebRtcServer& server_;
+    WebSocketServer& server_;
     std::vector<TargetConfig> targets_;
     std::string allowed_hosts_;
     mutable std::mutex mutex_;

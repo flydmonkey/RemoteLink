@@ -2,35 +2,32 @@
 
 简体中文 | [English](README.md)
 
-RemoteLink 是一款可自行部署、通过浏览器使用的 RDP、VNC、SSH、Telnet 和 Raw TCP 远程连接工具。RDP 使用 FreeRDP 与 WebRTC，VNC 使用 noVNC Core 和服务端 WSS-to-RFB 代理，SSH 使用 xterm.js 和服务端 libssh2 代理，Telnet 与 Raw TCP 共用 xterm.js 和服务端终端代理。浏览器不会接收设备密码、私钥或证书。
+RemoteLink 是一款可自行部署、通过浏览器使用的 RDP、VNC、SSH、Telnet 和 Raw TCP 远程连接工具。RDP 支持 FreeRDP 的 WSS 音视频传输和 Guacamole 后端，VNC 使用 noVNC Core 和服务端 WSS-to-RFB 代理，SSH 使用 xterm.js 和服务端 libssh2 代理，Telnet 与 Raw TCP 共用 xterm.js 和服务端终端代理。浏览器不会接收设备密码、私钥或证书。
 
 网关以单个 Linux 服务运行。用户只需要现代浏览器，不需要浏览器扩展或桌面客户端。
 
 ## Docker 快速开始
 
-官方镜像已发布到 Docker Hub，同时支持 `linux/amd64` 和 `linux/arm64`，
-Docker 会自动拉取与当前主机匹配的架构。快速开始默认使用 HTTPS：
+在本仓库目录中构建包含 WSS 音视频传输的镜像，再启动 HTTPS 网关。
 
 ```bash
+docker build -t remotelink:wss .
 docker volume create remotelink-state
 docker run -d \
   --name remotelink \
   --restart unless-stopped \
   -p 18080:18080 \
-  -p 50000-50019:50000-50019/udp \
   -e REMOTELINK_ADMIN_PASSWORD='请替换为安全密码' \
   -e REMOTELINK_ALLOWED_HOSTS='*' \
   -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
   -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
   -v remotelink-state:/var/lib/remotelink \
-  flydmonkey/remotelink:latest
+  remotelink:wss
 ```
 
-`18080` 上的页面、接口和 WebSocket 信令走 HTTPS。镜像自带自签名证书，就是上面两条环境变量指向的 `/etc/remotelink/tls/fullchain.pem` 和 `/etc/remotelink/tls/privkey.pem`。证书包含 `localhost` 和 `127.0.0.1`。浏览器第一次打开时需要信任这张证书，之后这个地址才是安全上下文。用 IP 访问时，`http://` 不是安全上下文，WebRTC 无法建立，RDP 的画面和声音都不会出来，所以默认不要改成明文 HTTP。
+TCP `18080` 为页面和 API 提供 HTTPS，也通过 WSS 传输远程画面、声音和键鼠输入。FreeRDP 页面需要浏览器在安全上下文中支持 WebCodecs H.264 解码。首次使用时，请信任网关证书。镜像默认生成的证书包含 `localhost` 和 `127.0.0.1`。
 
 只有前面已经有反向代理负责 HTTPS 时，才额外设置 `REMOTELINK_BEHIND_TLS_PROXY=1`。这时容器改为明文 HTTP，并忽略证书。这个变量不会配置反向代理，`18080` 只能给那台代理访问。
-
-UDP `50000-50019` 仅用于 FreeRDP 后端的 WebRTC 媒体。宿主机和容器必须使用相同的 UDP 端口号。选择 Guacamole 后端时，远程画面通过已有的 HTTPS/WSS `18080` 连接传输，不需要开放这组 UDP 端口。
 
 打开 <https://localhost:18080>，使用用户名 `admin` 和
 `REMOTELINK_ADMIN_PASSWORD` 中设置的密码登录。登录后进入“管理”添加
@@ -44,50 +41,26 @@ RDP、VNC 或 SSH 连接，再通过“用户管理”分配连接权限。
 
 ```bash
 export REMOTELINK_ADMIN_PASSWORD='请替换为安全密码'
-docker compose up -d
+docker compose up -d --build
 ```
 
 官方 RemoteLink 镜像已经包含 guacd 1.3.0。容器入口会分别启动 `remotelink` 和 `guacd` 两个进程，并在任一进程异常退出时结束容器，由 Docker 的重启策略统一恢复。guacd 仅监听容器内的 `127.0.0.1:4822`，不会发布宿主机端口；因此单容器 `docker run` 和 Compose 都能直接使用 Guacamole 后端。打印功能仍然保留，但旧后端在部分 Windows 应用中生成空白 PDF 是已知限制。
 
-浏览器和 Docker 在同一台机器上时，打开已发布的 TCP 端口即可。另一台机器上的浏览器
-无法访问容器网桥地址，需要把 `REMOTELINK_ICE_ADVERTISED_ADDRESS` 设成浏览器能够
-访问的网关地址。UDP 端口仍按上面的范围发布，宿主机和容器端口号保持一致：
-
-```bash
-docker run -d \
-  --name remotelink \
-  --restart unless-stopped \
-  -p 18080:18080 \
-  -p 50000-50019:50000-50019/udp \
-  -e REMOTELINK_ADMIN_PASSWORD='请替换为安全密码' \
-  -e REMOTELINK_ALLOWED_HOSTS='*' \
-  -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
-  -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
-  -e REMOTELINK_ICE_ADVERTISED_ADDRESS='192.0.2.10' \
-  -e REMOTELINK_ICE_UDP_PORT_MIN=50000 \
-  -e REMOTELINK_ICE_UDP_PORT_MAX=50019 \
-  -v remotelink-state:/var/lib/remotelink \
-  flydmonkey/remotelink:latest
-```
-
-把 `192.0.2.10` 换成 Docker 宿主机上浏览器能够到达的地址。容器启动时会把这个 IP 写进默认证书。用 `https://该地址:18080` 打开，并在浏览器里信任这张自签名证书。地址变了之后需要重新信任一次。Compose 同样默认使用 HTTPS，会读取
-`REMOTELINK_ICE_ADVERTISED_ADDRESS`，并已经发布 UDP 50000-50019。Linux 上也可以
-改用 `network_mode: host`，让候选地址直接使用宿主机网卡；不要同时再发布端口。
+其他机器上的浏览器可通过 Docker 宿主机的 HTTPS 地址连接。使用自动生成的证书并通过 IP 访问时，在容器环境中设置 `REMOTELINK_TLS_CERT_IP=192.0.2.10`（换成实际宿主机 IP）。Compose 也支持该变量。
 
 升级镜像时保留原有数据：
 
 ```bash
-docker pull flydmonkey/remotelink:latest
+docker build -t remotelink:wss .
 docker rm -f remotelink
 # 使用上方 docker run 命令重新创建容器，并继续挂载同一 remotelink-state 卷。
 ```
 
-FreeRDP 后端仍要求浏览器能够直接访问 UDP `50000-50019`；Guacamole 后端不需要。
-从 `0.3.6` 起，镜像默认提供 HTTPS。`0.3.4` 及更早的镜像会设置 `REMOTELINK_BEHIND_TLS_PROXY=1`，因此仍是明文 HTTP。`0.3.7` 起，连接旧版 Windows 时允许协商 TLS 1.0。需要可重现部署时，建议使用 `flydmonkey/remotelink:0.3.8`。
+从 `0.3.6` 起，镜像默认提供 HTTPS。`0.3.4` 及更早的镜像会设置 `REMOTELINK_BEHIND_TLS_PROXY=1`，因此仍是明文 HTTP。`0.3.7` 起，连接旧版 Windows 时允许协商 TLS 1.0。
 
 ## 功能
 
-- 基于 WebRTC 的低延迟 H.264 画面和 Opus 声音
+- 通过 WSS 传输 H.264 画面和 PCM 声音
 - 键盘、鼠标、滚轮、触摸、Unicode 文本粘贴、全屏和安全界面操作
 - 多个预配置 RDP 目标，并通过主机白名单限制访问范围
 - 用户名和密码登录，区分管理员与普通用户
@@ -147,7 +120,7 @@ SSH 同样使用 30 秒有效的一次性 WSS 票据。密码、私钥和私钥�
 
 ```text
 浏览器（纯 HTML/CSS/JavaScript）
-  ├─ RDP：WSS 信令 + WebRTC H.264/Opus/数据 ── RemoteLink ── FreeRDP ── Windows
+  ├─ RDP：WSS H.264/PCM/键鼠输入            ── RemoteLink ── FreeRDP ── Windows
   ├─ RDP：HTTPS/WSS Guacamole 协议 ────────── RemoteLink ── 本机 guacd ── Windows
   ├─ VNC：一次性票据 WSS ───────────────────── RemoteLink ── TCP/RFB ─── VNC 服务
   └─ SSH：一次性票据 WSS + xterm.js ────────── RemoteLink ── libssh2 ─── SSH 服务
@@ -159,7 +132,7 @@ SSH 同样使用 30 秒有效的一次性 WSS 票据。密码、私钥和私钥�
 
 管理员可为每条 RDP 连接选择后端：
 
-- **FreeRDP**：推荐用于现代 Windows。RemoteLink 将桌面编码为 H.264 并通过 WebRTC 发送，因此浏览器需要访问 HTTPS/WSS `18080` 和配置的 UDP ICE 端口（默认 `50000-50019`）。浏览器仍必须信任 RemoteLink 网关的 HTTPS 证书。
+- **FreeRDP** 使用 OpenH264 编码桌面，经 WSS 发送给浏览器的 WebCodecs 解码器。同一个连接还传送 PCM 音频及键鼠事件。
 - **Guacamole**：适合旧版 Windows 或 FreeRDP 图形兼容性不佳的主机。浏览器只连接 RemoteLink 已有的 HTTPS/WSS `18080`，RemoteLink 再通过本机回环地址连接受管理的独立 `guacd` 进程（官方容器镜像内置该进程，裸机部署使用独立 systemd 服务）。**无需为 Guacamole 开放 UDP 端口，也无需为 guacd 单独申请、安装或配置 TLS 证书。** 浏览器访问 RemoteLink 本身时仍需使用并信任网关的 HTTPS 证书。
 
 不要把 `guacd` 端口暴露到局域网或互联网。它是 RemoteLink 的本机内部组件，安装/部署脚本会创建并管理 `remotelink-guacd.service`。
@@ -171,9 +144,9 @@ SSH 同样使用 30 秒有效的一次性 WSS 票据。密码、私钥和私钥�
 - Linux（当前维护的部署平台）
 - CMake 3.20 或更高版本，以及支持 C++20 的编译器
 - FreeRDP 3 和 WinPR 3 开发包
-- OpenH264、Opus、libyuv、OpenSSL、libssh2 和 libdatachannel
+- OpenH264、libyuv、OpenSSL、libssh2 和 libdatachannel
 - 客户端浏览器信任的 TLS 证书
-- TCP 18080。使用 FreeRDP 后端时还需要 WebRTC UDP ICE 网络连通；Docker bridge 部署必须发布配置的 UDP 端口范围，并设置 `REMOTELINK_ICE_ADVERTISED_ADDRESS`（`18081` 仅供本机内部使用）。仅使用 Guacamole 后端时不需要开放 UDP ICE 端口
+- 浏览器访问网关只需 TCP `18080`。内部 WebSocket 端口 `18081` 仅监听回环地址。
 
 ## 编译
 
@@ -211,9 +184,7 @@ ctest --test-dir build --output-on-failure
 | `REMOTELINK_STATE_DIR` | 用户、文件、打印任务和审计数据目录 |
 | `REMOTELINK_USER_FILE_QUOTA_BYTES` | 可选的单用户文件配额 |
 | `REMOTELINK_BLOCKED_FILE_EXTENSIONS` | 可选的上传扩展名黑名单 |
-| `REMOTELINK_ICE_ADVERTISED_ADDRESS` | 可选的 IPv4 或 IPv6 地址，会写入 ICE host 候选。浏览器与网关不在同一主机网络时必须设置，Docker bridge 网络属于这种情况。 |
-| `REMOTELINK_ICE_UDP_PORT_MIN` | ICE 使用的起始 UDP 端口。设置了通告地址但未指定范围时，默认从 50000 开始。发布端口时宿主机和容器端口必须一致。 |
-| `REMOTELINK_ICE_UDP_PORT_MAX` | ICE 使用的结束 UDP 端口。默认到 50019。 |
+| `REMOTELINK_TLS_CERT_IP` | Docker 自动生成的 TLS 证书中可选的 IPv4 或 IPv6 地址。兼容旧变量 `REMOTELINK_ICE_ADVERTISED_ADDRESS`。 |
 
 ```bash
 export REMOTELINK_TARGETS_FILE=/etc/remotelink/targets.json
@@ -235,7 +206,7 @@ export REMOTELINK_STATE_DIR=/var/lib/remotelink
 
 ### Docker 镜像
 
-最快的安装方式是直接使用已发布的 `flydmonkey/remotelink` 镜像，请参阅
+如需从本仓库构建支持 WSS 的镜像，请参阅
 [Docker 快速开始](#docker-快速开始)。如需在本地构建带版本号的镜像
 （默认读取 `VERSION`）：
 
@@ -244,9 +215,9 @@ bash ./scripts/build-docker.sh
 REMOTELINK_IMAGE=remotelink REMOTELINK_ADMIN_PASSWORD='请修改为安全密码' docker compose up -d
 ```
 
-不要发布 guacd 端口。RemoteLink 的 `18080/tcp` 是浏览器唯一需要访问的 Guacamole 入口；UDP 映射仅供 FreeRDP/WebRTC 使用，Guacamole-only 部署可以删除该 UDP 映射。裸机/systemd 部署仍将 guacd 作为独立的 `remotelink-guacd.service` 管理。
+Guacamole 使用内部 guacd 端口。裸机部署由独立的 `remotelink-guacd.service` 管理 guacd。
 
-服务发布 TCP `18080` 和 UDP `50000-50019`。Compose 使用 `remotelink-state` 卷持久化用户、连接、凭据和审计数据。
+服务发布 TCP `18080`。Compose 使用 `remotelink-state` 卷持久化用户、连接、凭据和审计数据。
 默认证书位于 `/etc/remotelink/tls/fullchain.pem` 与 `/etc/remotelink/tls/privkey.pem`。
 如需指定镜像仓库、版本并通过 Buildx 推送：
 
@@ -384,7 +355,7 @@ npm run test:release
 npm run test:e2e
 ```
 
-`tests/` 目录还提供信令和 WebRTC 验证工具。
+可使用 `tests/signaling_smoke.py` 检查已运行网关的 WSS 鉴权。
 
 ## 文档
 

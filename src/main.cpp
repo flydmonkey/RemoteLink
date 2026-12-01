@@ -4,9 +4,7 @@
 #include "remotelink/test_pattern_source.hpp"
 #ifdef REMOTELINK_ENABLE_STREAMING
 #include "remotelink/http_server.hpp"
-#include "remotelink/ice_advertisement.hpp"
-#include "remotelink/webrtc_server.hpp"
-#include "remotelink/webrtc_video_sink.hpp"
+#include "remotelink/websocket_server.hpp"
 #include "remotelink/rdp_frame_source.hpp"
 #include "remotelink/session_manager.hpp"
 #include "remotelink/target_config.hpp"
@@ -34,6 +32,7 @@
 #include <sstream>
 #include <thread>
 #include <mutex>
+#ifdef REMOTELINK_ENABLE_STREAMING
 #include <nlohmann/json.hpp>
 #include <openssl/rand.h>
 #include <openssl/evp.h>
@@ -43,11 +42,17 @@
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 namespace {
 
 std::atomic_bool running = true;
 
+void request_stop(int) {
+    running = false;
+}
+
+#ifdef REMOTELINK_ENABLE_STREAMING
 struct GatewayUser {
     std::string name;
     std::string token;
@@ -493,10 +498,6 @@ void save_telnet_connections(const std::filesystem::path& path,
     std::filesystem::rename(temporary, path);
 }
 
-void request_stop(int) {
-    running = false;
-}
-
 std::string percent_decode(std::string_view value) {
     std::string output;
     output.reserve(value.size());
@@ -528,6 +529,7 @@ std::string required_secret(const char* environment_name, const char* file_envir
     return value;
 }
 
+#else
 class MetricsSink final : public remotelink::FrameSink {
 public:
     void consume(const remotelink::Frame& frame) override {
@@ -544,6 +546,7 @@ private:
     std::atomic_uint64_t frames_ = 0;
     std::chrono::steady_clock::time_point last_report_ = std::chrono::steady_clock::now();
 };
+#endif
 
 }  // namespace
 
@@ -555,6 +558,7 @@ int main() {
     std::cout << "RemoteLink 0.1.0\n";
 
 #ifdef REMOTELINK_ENABLE_STREAMING
+    std::signal(SIGPIPE, SIG_IGN);  // TLS clients may disconnect while a frame is being written.
     const std::string access_token = required_secret("REMOTELINK_ACCESS_TOKEN", "REMOTELINK_ACCESS_TOKEN_FILE");
     std::vector<std::string> access_tokens {access_token};
     if (const char* additional = std::getenv("REMOTELINK_ACCESS_TOKENS"); additional && *additional) {
@@ -718,32 +722,24 @@ int main() {
     auto target_catalog = managed_targets;
     remotelink::HttpServer http(
         "0.0.0.0", 18080, certificate ? certificate : "", private_key ? private_key : "");
-    // Signaling remains an in-process backend on loopback. HttpServer exposes
-    // it publicly as /ws on the same HTTPS port as the UI and REST API.
-    remotelink::WebRtcServer webrtc(18081, access_tokens);
-    const auto ice_advertisement = remotelink::ice_advertisement_from_environment();
-    webrtc.set_ice_advertisement(ice_advertisement);
-    if (ice_advertisement.rewrite_candidates()) {
-        std::cout << "advertising ICE host candidates as " << ice_advertisement.address
-                  << " udp " << ice_advertisement.port_begin << '-'
-                  << ice_advertisement.port_end << '\n';
-    }
-    std::vector<remotelink::WebRtcServer::PublicTarget> public_targets;
+    // HttpServer terminates TLS for /ws and relays the desktop stream to loopback.
+    remotelink::WebSocketServer desktop_stream(18081, access_tokens);
+    std::vector<remotelink::WebSocketServer::PublicTarget> public_targets;
     for (const auto& target : target_catalog) public_targets.push_back({
         target.id, target.name, target.rdp.hostname, target.rdp.username,
         target.rdp_backend,
         target.rdp.width, target.rdp.height, target.rdp.video_bitrate,
         target.rdp.max_fps, target.allow_audio, target.allow_printing,
         target.allow_files, target.rdp.redirect_clipboard});
-    webrtc.set_targets(std::move(public_targets));
+    desktop_stream.set_targets(std::move(public_targets));
     {
         std::vector<std::vector<std::string>> permissions;
         for (const auto& user : users) permissions.push_back(user.allowed_targets);
-        webrtc.set_user_target_permissions(std::move(permissions));
+        desktop_stream.set_user_target_permissions(std::move(permissions));
     }
-    remotelink::SessionManager sessions(webrtc, target_catalog, allowed_hosts,
+    remotelink::SessionManager sessions(desktop_stream, target_catalog, allowed_hosts,
                                              state_root / "rdp-activity.json");
-    webrtc.set_start_handler([&sessions, &users, &users_mutex](const std::string& peer, const std::string& target,
+    desktop_stream.set_start_handler([&sessions, &users, &users_mutex](const std::string& peer, const std::string& target,
                                          const std::string& host, const std::string& username,
                                          const std::string& password,
                                          std::uint32_t width, std::uint32_t height,
@@ -764,18 +760,11 @@ int main() {
                               redirect_clipboard, audio_playback, redirect_printers, redirect_files,
                               user_identity, std::move(account_username), error);
     });
-    webrtc.set_input_handler([&sessions](const std::string& peer, const std::string& input) { sessions.input(peer, input); });
-    webrtc.set_bitrate_handler([&sessions](const std::string& peer, std::uint32_t bitrate) { return sessions.set_bitrate(peer, bitrate); });
-    webrtc.set_key_frame_handler([&sessions](const std::string& peer) { sessions.request_key_frame(peer); });
-    webrtc.set_close_handler([&sessions](const std::string& peer) {
-        // FreeRDP teardown can block for seconds. Never run it on the signaling
-        // callback thread or a returning connect page cannot authenticate.
-        std::thread([&sessions, peer] {
-            try { sessions.stop(peer); }
-            catch (const std::exception& error) {
-                std::cerr << "session stop failed: " << error.what() << '\n';
-            }
-        }).detach();
+    desktop_stream.set_input_handler([&sessions](const std::string& peer, const std::string& input) { sessions.input(peer, input); });
+    desktop_stream.set_bitrate_handler([&sessions](const std::string& peer, std::uint32_t bitrate) { return sessions.set_bitrate(peer, bitrate); });
+    desktop_stream.set_key_frame_handler([&sessions](const std::string& peer) { sessions.request_key_frame(peer); });
+    desktop_stream.set_close_handler([&sessions](const std::string& peer) {
+        sessions.stop(peer);
     });
     // Keep the unauthenticated liveness endpoint intentionally minimal.
     // Detailed session and performance data is available through the
@@ -873,7 +862,7 @@ int main() {
             vnc_bridges.erase(destination.session_id);
         }
     });
-    http.set_api_handler([&sessions, &webrtc, &access_tokens, &users, &users_mutex,
+    http.set_api_handler([&sessions, &desktop_stream, &access_tokens, &users, &users_mutex,
                           &users_path, &target_catalog, &managed_targets, &connections_path,
                           &connection_secrets_path,
                           &vnc_connections, &vnc_connections_mutex, &vnc_connections_path,
@@ -1652,13 +1641,13 @@ int main() {
                 managed_targets.push_back(target); target_catalog.push_back(target);
                 save_managed_connections(connections_path, connection_secrets_path, managed_targets);
                 sessions.set_targets(target_catalog);
-                std::vector<remotelink::WebRtcServer::PublicTarget> published;
+                std::vector<remotelink::WebSocketServer::PublicTarget> published;
                 for (const auto& item : target_catalog) published.push_back({item.id, item.name,
                     item.rdp.hostname, item.rdp.username, item.rdp_backend,
                     item.rdp.width, item.rdp.height, item.rdp.video_bitrate,
                     item.rdp.max_fps, item.allow_audio, item.allow_printing,
                     item.allow_files, item.rdp.redirect_clipboard});
-                webrtc.set_targets(std::move(published));
+                desktop_stream.set_targets(std::move(published));
                 response.body = json{{"id", id}, {"name", name}}.dump(); return response;
             }
             if (request.method == "POST" && request.path == "/api/admin/connections/update") {
@@ -1719,13 +1708,13 @@ int main() {
                 *managed = updated; *catalog = updated;
                 save_managed_connections(connections_path, connection_secrets_path, managed_targets);
                 sessions.set_targets(target_catalog);
-                std::vector<remotelink::WebRtcServer::PublicTarget> published;
+                std::vector<remotelink::WebSocketServer::PublicTarget> published;
                 for (const auto& item : target_catalog) published.push_back({item.id, item.name,
                     item.rdp.hostname, item.rdp.username, item.rdp_backend,
                     item.rdp.width, item.rdp.height, item.rdp.video_bitrate,
                     item.rdp.max_fps, item.allow_audio, item.allow_printing,
                     item.allow_files, item.rdp.redirect_clipboard});
-                webrtc.set_targets(std::move(published));
+                desktop_stream.set_targets(std::move(published));
                 response.body = json{{"id", id}, {"name", name}}.dump(); return response;
             }
             if (request.method == "POST" && request.path == "/api/admin/connections/delete") {
@@ -1746,13 +1735,13 @@ int main() {
                 std::erase_if(target_catalog, [&](const auto& target) { return target.id == id; });
                 save_managed_connections(connections_path, connection_secrets_path, managed_targets);
                 sessions.set_targets(target_catalog);
-                std::vector<remotelink::WebRtcServer::PublicTarget> published;
+                std::vector<remotelink::WebSocketServer::PublicTarget> published;
                 for (const auto& item : target_catalog) published.push_back({item.id, item.name,
                     item.rdp.hostname, item.rdp.username, item.rdp_backend,
                     item.rdp.width, item.rdp.height, item.rdp.video_bitrate,
                     item.rdp.max_fps, item.allow_audio, item.allow_printing,
                     item.allow_files, item.rdp.redirect_clipboard});
-                webrtc.set_targets(std::move(published));
+                desktop_stream.set_targets(std::move(published));
                 {
                     std::lock_guard lock(users_mutex);
                     std::vector<std::vector<std::string>> permissions;
@@ -1761,7 +1750,7 @@ int main() {
                         permissions.push_back(user.allowed_targets);
                     }
                     save_users(users_path, users);
-                    webrtc.set_user_target_permissions(std::move(permissions));
+                    desktop_stream.set_user_target_permissions(std::move(permissions));
                 }
                 response.body = json{{"id", id}, {"status", "deleted"}}.dump(); return response;
             }
@@ -1795,8 +1784,8 @@ int main() {
                     { access_tokens.push_back(user.enabled ? user.token : "");
                       permissions.push_back(user.allowed_targets); }
                 save_users(users_path, users);
-                webrtc.set_access_tokens(access_tokens);
-                webrtc.set_user_target_permissions(std::move(permissions));
+                desktop_stream.set_access_tokens(access_tokens);
+                desktop_stream.set_user_target_permissions(std::move(permissions));
             };
             std::lock_guard lock(users_mutex);
             if (request.method == "GET" && request.path == "/api/admin/users") {
@@ -2237,7 +2226,7 @@ int main() {
                 {"status", "ok"}, {"tls", tls_enabled},
                 {"encoderBackend", "openh264"},
                 {"hardwareEncodingAvailable", false},
-                {"peers", webrtc.peer_count()},
+                {"peers", desktop_stream.peer_count()},
                 {"sessions", sessions.session_count()},
                 {"capturedFrames", sessions.captured_frames()},
                 {"encodedFrames", sessions.encoded_frames()},
@@ -2254,7 +2243,7 @@ int main() {
                 const std::string peer_id = payload.value("peerId", "");
                 if (peer_id.empty()) throw std::runtime_error("peerId is required");
                 sessions.record_admin_disconnect(peer_id);
-                if (!webrtc.disconnect_peer(peer_id)) {
+                if (!desktop_stream.disconnect_peer(peer_id)) {
                     response.status = 404;
                     response.body = json{{"error", "session not found"}}.dump();
                     return response;
@@ -2274,7 +2263,7 @@ int main() {
     });
     http.start();
     std::cout << "open " << (tls_enabled ? "https" : "http")
-              << "://localhost:18080 (signaling /ws on the same port)\n"
+              << "://localhost:18080 (desktop stream /ws on the same port)\n"
               << "streaming 1280x720 H.264 at 30 FPS; press Ctrl+C to stop\n";
 #else
     std::cout << "streaming disabled; running frame-pipeline metrics\n";
@@ -2291,8 +2280,9 @@ int main() {
     }
 
 #ifdef REMOTELINK_ENABLE_STREAMING
-    sessions.stop_all();
     http.stop();
+    desktop_stream.stop();
+    sessions.stop_all();
 #else
     session.stop();
 #endif

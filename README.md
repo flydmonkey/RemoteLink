@@ -8,29 +8,26 @@ The gateway runs as a single Linux service. Users only need a modern browser—n
 
 ## Quick start with Docker
 
-The official image is published to Docker Hub for both `linux/amd64` and
-`linux/arm64`. Docker automatically pulls the correct architecture. The quick start uses HTTPS:
+From this checkout, build the image with WSS media support and start the HTTPS gateway.
 
 ```bash
+docker build -t remotelink:wss .
 docker volume create remotelink-state
 docker run -d \
   --name remotelink \
   --restart unless-stopped \
   -p 18080:18080 \
-  -p 50000-50019:50000-50019/udp \
   -e REMOTELINK_ADMIN_PASSWORD='replace-with-a-strong-password' \
   -e REMOTELINK_ALLOWED_HOSTS='*' \
   -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
   -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
   -v remotelink-state:/var/lib/remotelink \
-  flydmonkey/remotelink:latest
+  remotelink:wss
 ```
 
-Port `18080` serves the UI, API, and WebSocket signaling over HTTPS. The image includes a self-signed certificate at the two paths above, `/etc/remotelink/tls/fullchain.pem` and `/etc/remotelink/tls/privkey.pem`. The certificate covers `localhost` and `127.0.0.1`. Trust it in the browser on first visit so the origin becomes a secure context. Opening an IP address over `http://` is not a secure context, so WebRTC cannot start and RDP video and audio never appear. Leave the default on HTTPS.
+TCP `18080` serves the UI and API over HTTPS and carries remote video, audio and input over WSS. The FreeRDP page needs a browser with WebCodecs H.264 decoding in a secure context. Trust the gateway certificate before connecting. The default image certificate covers `localhost` and `127.0.0.1`.
 
 Set `REMOTELINK_BEHIND_TLS_PROXY=1` only when a reverse proxy already terminates HTTPS. The container then serves plain HTTP and ignores the certificate. The variable does not configure a proxy, and port `18080` must stay reachable only by that proxy.
-
-UDP `50000-50019` is used only by the FreeRDP backend for WebRTC media. Publish each UDP port with the same host and container port number. The Guacamole backend carries the remote display over the existing HTTPS/WSS connection on `18080` and does not require this UDP range.
 
 Open <https://localhost:18080> and sign in with username `admin` and the password
 set in `REMOTELINK_ADMIN_PASSWORD`. Then open **Management** to add RDP, VNC,
@@ -45,52 +42,26 @@ To use Docker Compose from this repository:
 
 ```bash
 export REMOTELINK_ADMIN_PASSWORD='replace-with-a-strong-password'
-docker compose up -d
+docker compose up -d --build
 ```
 
 The official RemoteLink image includes guacd 1.3.0. Its entrypoint starts `remotelink` and `guacd` as separate supervised processes and terminates the container if either process fails, allowing the Docker restart policy to recover both. guacd listens only on `127.0.0.1:4822` inside the container and publishes no host port, so both the single-container `docker run` command and Compose support the Guacamole backend. Printing is available, but blank PDFs are a known limitation of this legacy backend on some Windows applications.
 
-A browser on the Docker host can open the published TCP port directly. A browser
-on another machine cannot use the container bridge address. Set
-`REMOTELINK_ICE_ADVERTISED_ADDRESS` to the address that browser should connect
-to, and keep the UDP range published with matching host and container ports:
-
-```bash
-docker run -d \
-  --name remotelink \
-  --restart unless-stopped \
-  -p 18080:18080 \
-  -p 50000-50019:50000-50019/udp \
-  -e REMOTELINK_ADMIN_PASSWORD='replace-with-a-strong-password' \
-  -e REMOTELINK_ALLOWED_HOSTS='*' \
-  -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
-  -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
-  -e REMOTELINK_ICE_ADVERTISED_ADDRESS='192.0.2.10' \
-  -e REMOTELINK_ICE_UDP_PORT_MIN=50000 \
-  -e REMOTELINK_ICE_UDP_PORT_MAX=50019 \
-  -v remotelink-state:/var/lib/remotelink \
-  flydmonkey/remotelink:latest
-```
-
-Replace `192.0.2.10` with the Docker host's reachable IP. Startup adds that IP to the default certificate. Open `https://THAT-ADDRESS:18080` and trust the self-signed certificate again after the address changes. Compose also defaults to HTTPS, reads the same
-address from `REMOTELINK_ICE_ADVERTISED_ADDRESS`, and already publishes UDP
-50000-50019. On Linux, `network_mode: host` is an alternative that lets
-candidates use the host's own addresses; do not combine it with published ports.
+Browsers on other machines can connect to the Docker host over HTTPS. To include the host IP in the generated certificate, set `REMOTELINK_TLS_CERT_IP=192.0.2.10` in the container environment, substituting the actual host IP. Compose accepts the same variable.
 
 To upgrade the container while preserving its data:
 
 ```bash
-docker pull flydmonkey/remotelink:latest
+docker build -t remotelink:wss .
 docker rm -f remotelink
 # Run the docker command above again with the same remotelink-state volume.
 ```
 
-Browsers still need direct access to UDP `50000-50019` when using the FreeRDP backend. The Guacamole backend does not require it.
-From `0.3.6`, the image serves HTTPS by default. Releases through `0.3.4` set `REMOTELINK_BEHIND_TLS_PROXY=1` and still serve plain HTTP. From `0.3.7`, outbound RDP can negotiate TLS 1.0 with older Windows hosts. Pin `flydmonkey/remotelink:0.3.8` for a reproducible deployment.
+From `0.3.6`, the image serves HTTPS by default. Releases through `0.3.4` set `REMOTELINK_BEHIND_TLS_PROXY=1` and still serve plain HTTP. From `0.3.7`, outbound RDP can negotiate TLS 1.0 with older Windows hosts.
 
 ## Features
 
-- Low-latency H.264 remote desktop streaming and Opus audio over WebRTC
+- Low-latency H.264 remote desktop streaming and PCM audio over WSS
 - Keyboard, mouse, wheel, touch, Unicode paste, fullscreen, and secure-attention controls
 - Multiple configured RDP targets protected by an explicit host allow-list
 - Username/password accounts with administrator and standard-user roles
@@ -121,7 +92,7 @@ From `0.3.6`, the image serves HTTPS by default. Releases through `0.3.4` set `R
 
 ```text
 Browser (plain HTML/CSS/JavaScript)
-  ├─ RDP: WSS signaling + WebRTC H.264/Opus/data ── RemoteLink ── FreeRDP ── Windows
+  ├─ RDP: WSS H.264/PCM/input                    ── RemoteLink ── FreeRDP ── Windows
   ├─ RDP: HTTPS/WSS Guacamole protocol ──────────── RemoteLink ── local guacd ── Windows
   ├─ VNC: one-time-ticket WSS ───────────────────── RemoteLink ── TCP/RFB ─── VNC server
   └─ SSH: one-time-ticket WSS + xterm.js ────────── RemoteLink ── libssh2 ─── SSH server
@@ -133,7 +104,7 @@ The VNC client uses only noVNC Core; RemoteLink supplies its own connection and 
 
 Administrators can select the backend for each RDP connection:
 
-- **FreeRDP** is recommended for modern Windows. RemoteLink encodes the desktop as H.264 and sends it over WebRTC, so browsers need HTTPS/WSS access to `18080` and access to the configured UDP ICE range (`50000-50019` by default). Browsers must trust the RemoteLink gateway HTTPS certificate.
+- **FreeRDP** encodes the desktop with OpenH264 and streams it over WSS to the browser’s WebCodecs decoder. The same connection carries PCM audio and keyboard and pointer input.
 - **Guacamole** is intended for older Windows hosts or systems with FreeRDP graphics compatibility issues. The browser uses only RemoteLink's existing HTTPS/WSS endpoint on `18080`; RemoteLink connects to a supervised `guacd` process over loopback (bundled in the official container image and managed by a separate systemd service on bare metal). **Guacamole requires no exposed UDP ports and guacd requires no separate TLS certificate.** The browser still needs to use and trust the HTTPS certificate of the RemoteLink gateway itself.
 
 Do not expose the guacd port to the LAN or Internet. It is an internal loopback component managed by `remotelink-guacd.service` through the installation/deployment scripts.
@@ -145,9 +116,9 @@ The main page's **Connection settings** are stored per browser and take effect o
 - Linux (the maintained deployment target)
 - CMake 3.20+ and a C++20 compiler
 - FreeRDP 3 and WinPR 3 development packages
-- OpenH264, Opus, libyuv, OpenSSL, libssh2, and libdatachannel
+- OpenH264, libyuv, OpenSSL, libssh2, and libdatachannel
 - A TLS certificate trusted by client browsers
-- TCP 18080. The FreeRDP backend additionally requires WebRTC UDP ICE connectivity; Docker bridge deployments must publish the configured UDP range and set `REMOTELINK_ICE_ADVERTISED_ADDRESS` (`18081` is loopback-only internally). A Guacamole-only deployment does not need exposed UDP ICE ports
+- TCP `18080` for browser access. The internal WebSocket listener on `18081` binds only to loopback.
 
 ## Build
 
@@ -185,9 +156,7 @@ After first login, administrators manage RDP, VNC, SSH, and terminal connections
 | `REMOTELINK_STATE_DIR` | Persistent users, files, print jobs, and audit state |
 | `REMOTELINK_USER_FILE_QUOTA_BYTES` | Optional per-user file quota |
 | `REMOTELINK_BLOCKED_FILE_EXTENSIONS` | Optional blocked upload extensions |
-| `REMOTELINK_ICE_ADVERTISED_ADDRESS` | Optional IPv4 or IPv6 address written into ICE host candidates. Required when the browser is not on the gateway host network, including Docker bridge networking. |
-| `REMOTELINK_ICE_UDP_PORT_MIN` | First UDP port for ICE. With an advertised address and no explicit range, RemoteLink uses 50000. Publish this range one-to-one. |
-| `REMOTELINK_ICE_UDP_PORT_MAX` | Last UDP port for ICE. The default upper bound is 50019. |
+| `REMOTELINK_TLS_CERT_IP` | Optional IPv4 or IPv6 address for the generated Docker TLS certificate. The legacy `REMOTELINK_ICE_ADVERTISED_ADDRESS` is accepted as a fallback. |
 
 ```bash
 export REMOTELINK_TARGETS_FILE=/etc/remotelink/targets.json
@@ -211,7 +180,7 @@ WebSocket upgrades, and port `18080` must remain reachable only by that proxy.
 
 ### Docker image
 
-The fastest installation uses the published `flydmonkey/remotelink` image; see
+To build the WSS-enabled image from this checkout, see
 [Quick start with Docker](#quick-start-with-docker). To build a versioned image
 locally instead (the version defaults to `VERSION`):
 
@@ -220,9 +189,9 @@ bash ./scripts/build-docker.sh
 REMOTELINK_IMAGE=remotelink REMOTELINK_ADMIN_PASSWORD='change-this-password' docker compose up -d
 ```
 
-Do not publish the guacd port. RemoteLink's `18080/tcp` endpoint is the only browser-facing Guacamole port. The UDP mapping exists only for FreeRDP/WebRTC and may be removed from a Guacamole-only deployment. Bare-metal/systemd installations continue to manage guacd as a separate `remotelink-guacd.service`.
+Guacamole uses the internal guacd port. Bare-metal installations manage guacd as a separate `remotelink-guacd.service`.
 
-The service publishes TCP `18080` and UDP `50000-50019`. The Compose configuration persists all users,
+The service publishes TCP `18080`. Compose persists all users,
 connections, credentials, and audit data in the `remotelink-state` volume. The default
 certificate is `/etc/remotelink/tls/fullchain.pem` with its key at `/etc/remotelink/tls/privkey.pem`.
 To build another repository/tag or push with Buildx:
@@ -379,7 +348,7 @@ npm run test:release
 npm run test:e2e
 ```
 
-Additional signaling and WebRTC smoke clients are available under `tests/`.
+Use `tests/signaling_smoke.py` to check WSS authentication against a running gateway.
 
 ## Documentation
 

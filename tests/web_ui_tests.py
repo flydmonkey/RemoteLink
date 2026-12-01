@@ -58,7 +58,8 @@ assert '"password", target.rdp.password' not in (root / "src" / "main.cpp").read
 for language in ("zh-TW", "en", "ja", "ko"):
     assert language in i18n
     assert language in session
-assert "requestVideoFrameCallback" in session
+assert "/rdp-media.js" in session
+assert "VideoDecoder" in (web / "rdp-media.js").read_text(encoding="utf-8")
 assert "whiteRatio" in session
 assert "function translationRoot" in i18n
 assert "function translationRoot" in session

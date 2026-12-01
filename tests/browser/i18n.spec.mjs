@@ -26,7 +26,7 @@ test("every web module translates visible Chinese copy to English", async ({ pag
   await page.addInitScript(() => {
     localStorage.setItem("remotelink-language", "en");
     sessionStorage.setItem("remotelink-access-token", "i18n-audit");
-    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit" }));
+    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit", backend: location.pathname === "/guacamole-session.html" ? "guacamole" : "freerdp" }));
     sessionStorage.setItem("remotelink-vnc-session", JSON.stringify({ websocketUrl: "/vnc/ws?ticket=audit" }));
     sessionStorage.setItem("remotelink-ssh-session", JSON.stringify({ websocketUrl: "/ssh/ws?ticket=audit", targetId: "ssh-audit" }));
     sessionStorage.setItem("remotelink-telnet-session", JSON.stringify({ websocketUrl: "/telnet/ws?ticket=audit" }));
@@ -61,7 +61,7 @@ test("every web module translates visible Chinese copy to English", async ({ pag
   });
   const missing = [];
   for (const path of pages) {
-    await page.goto(path);
+    await page.goto(path === "/vnc-session.html" ? path + "?target=vnc-audit" : path);
     await page.waitForTimeout(100);
     // Session pages without a usable session redirect immediately after load.
     let values;
@@ -83,7 +83,7 @@ test("every localized module has entries for every supported locale", async ({ p
   await page.addInitScript(() => {
     localStorage.setItem("remotelink-language", "zh-CN");
     sessionStorage.setItem("remotelink-access-token", "i18n-audit");
-    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit" }));
+    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit", backend: location.pathname === "/guacamole-session.html" ? "guacamole" : "freerdp" }));
     sessionStorage.setItem("remotelink-vnc-session", JSON.stringify({ websocketUrl: "/vnc/ws?ticket=audit" }));
     sessionStorage.setItem("remotelink-ssh-session", JSON.stringify({ websocketUrl: "/ssh/ws?ticket=audit", targetId: "ssh-audit" }));
     sessionStorage.setItem("remotelink-telnet-session", JSON.stringify({ websocketUrl: "/telnet/ws?ticket=audit" }));
@@ -92,7 +92,7 @@ test("every localized module has entries for every supported locale", async ({ p
   await page.route("**/api/**", (route) => route.fulfill({ json: { username: "admin", name: "Administrator", admin: true, targets: [], connections: [], active: [], history: [], items: [], events: [], sessions: 0 } }));
   const missing = new Map();
   for (const path of pages) {
-    await page.goto(path);
+    await page.goto(path === "/vnc-session.html" ? path + "?target=vnc-audit" : path);
     await page.waitForTimeout(50);
     const values = await page.evaluate(() => {
       const found = new Set();

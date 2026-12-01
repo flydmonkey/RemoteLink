@@ -7,7 +7,7 @@ ARG REMOTELINK_REVISION=unknown
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential ca-certificates cmake git ninja-build npm pkg-config python3 \
-      freerdp3-dev libwinpr3-dev libopenh264-dev libopus-dev libyuv-dev \
+      freerdp3-dev libwinpr3-dev libopenh264-dev libyuv-dev \
       libssl-dev libssh2-1-dev nlohmann-json3-dev zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -65,7 +65,7 @@ LABEL org.opencontainers.image.title="RemoteLink" \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl ghostscript openssl tini \
-      freerdp3-dev libwinpr3-dev libopenh264-dev libopus-dev libyuv-dev \
+      freerdp3-dev libwinpr3-dev libopenh264-dev libyuv-dev \
       libfreerdp-client2-2t64 libfreerdp2-2t64 libwinpr2-2t64 \
       libcairo2 libjpeg-turbo8 libpng16-16t64 libpulse0 libssl-dev \
       libssh2-1-dev libwebp7 libossp-uuid16 zlib1g \
@@ -96,13 +96,10 @@ ENV LD_LIBRARY_PATH=/opt/remotelink/lib:/opt/guacamole/lib \
     REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
     REMOTELINK_GUACD_HOST=127.0.0.1 \
     REMOTELINK_GUACD_PORT=4822 \
-    REMOTELINK_GUACD_LOG_LEVEL=info \
-    REMOTELINK_ICE_UDP_PORT_MIN=50000 \
-    REMOTELINK_ICE_UDP_PORT_MAX=50019
+    REMOTELINK_GUACD_LOG_LEVEL=info
 
 VOLUME ["/var/lib/remotelink"]
 EXPOSE 18080/tcp
-EXPOSE 50000-50019/udp
 RUN chmod 0755 /usr/local/bin/remotelink-entrypoint /usr/local/bin/remotelink-generate-certificate \
     && ln -s /opt/guacamole/sbin/guacd /usr/sbin/guacd \
     && remotelink-generate-certificate \

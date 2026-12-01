@@ -3,13 +3,12 @@ cmake_minimum_required(VERSION 3.20)
 project(remotelink VERSION 0.3.24 LANGUAGES C CXX)
 
 option(REMOTELINK_BUILD_TESTS "Build unit tests" ON)
-option(REMOTELINK_ENABLE_STREAMING "Build WebRTC/H.264 streaming support" ON)
+option(REMOTELINK_ENABLE_STREAMING "Build H.264 over WebSocket streaming support" ON)
 
 include(FetchContent)
 find_package(Threads REQUIRED)
 
 add_library(remotelink_core
-    src/ice_advertisement.cpp
     src/input_text.cpp
     src/security_policy.cpp
     src/session.cpp
@@ -29,7 +28,6 @@ endif()
 if(REMOTELINK_ENABLE_STREAMING)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(OPENH264 REQUIRED IMPORTED_TARGET openh264)
-    pkg_check_modules(OPUS REQUIRED IMPORTED_TARGET opus)
     pkg_check_modules(FREERDP REQUIRED IMPORTED_TARGET freerdp3 freerdp-client3 winpr3)
     pkg_check_modules(LIBSSH2 REQUIRED IMPORTED_TARGET libssh2)
     find_path(LIBYUV_INCLUDE_DIR libyuv/convert.h REQUIRED)
@@ -60,7 +58,7 @@ if(REMOTELINK_ENABLE_STREAMING)
     set(NO_EXAMPLES ON CACHE BOOL "" FORCE)
     set(NO_TESTS ON CACHE BOOL "" FORCE)
     set(NO_WEBSOCKET OFF CACHE BOOL "" FORCE)
-    set(NO_MEDIA OFF CACHE BOOL "" FORCE)
+    set(NO_MEDIA ON CACHE BOOL "" FORCE)
     set(USE_NICE OFF CACHE BOOL "" FORCE)
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libdatachannel/CMakeLists.txt")
@@ -86,15 +84,15 @@ if(REMOTELINK_ENABLE_STREAMING)
         src/telnet_bridge.cpp
         src/vnc_bridge.cpp
         src/vnc_ticket_store.cpp
-        src/webrtc_server.cpp
-        src/webrtc_video_sink.cpp
+        src/websocket_server.cpp
+        src/websocket_video_sink.cpp
     )
     target_include_directories(remotelink_streaming PUBLIC include PRIVATE
         ${LIBYUV_INCLUDE_DIR} ${libvncserver_SOURCE_DIR}/include ${libvncserver_BINARY_DIR}/include)
     target_compile_features(remotelink_streaming PUBLIC cxx_std_20)
     target_link_libraries(remotelink_streaming
         PUBLIC remotelink_core
-        PRIVATE LibDataChannel::LibDataChannel PkgConfig::OPENH264 PkgConfig::OPUS OpenSSL::SSL OpenSSL::Crypto ZLIB::ZLIB
+        PRIVATE LibDataChannel::LibDataChannel PkgConfig::OPENH264 OpenSSL::SSL OpenSSL::Crypto ZLIB::ZLIB
                 PkgConfig::FREERDP PkgConfig::LIBSSH2 Threads::Threads ${LIBYUV_LIBRARY} vncclient vncserver
     )
     target_compile_definitions(remotelink_streaming PRIVATE
@@ -118,9 +116,6 @@ if(REMOTELINK_BUILD_TESTS)
     add_executable(remotelink_tests tests/core_tests.cpp)
     target_link_libraries(remotelink_tests PRIVATE remotelink_core)
     add_test(NAME remotelink_tests COMMAND remotelink_tests)
-    add_executable(remotelink_ice_tests tests/ice_advertisement_tests.cpp)
-    target_link_libraries(remotelink_ice_tests PRIVATE remotelink_core)
-    add_test(NAME remotelink_ice_tests COMMAND remotelink_ice_tests)
     if(REMOTELINK_ENABLE_STREAMING)
         add_executable(remotelink_target_config_tests tests/target_config_tests.cpp)
         target_compile_features(remotelink_target_config_tests PRIVATE cxx_std_20)
@@ -134,8 +129,9 @@ if(REMOTELINK_BUILD_TESTS)
         target_compile_features(remotelink_terminal_bridge_tests PRIVATE cxx_std_20)
         target_link_libraries(remotelink_terminal_bridge_tests PRIVATE remotelink_streaming)
         add_test(NAME remotelink_terminal_bridge_tests COMMAND remotelink_terminal_bridge_tests)
-        add_executable(remotelink_webrtc_smoke tests/webrtc_smoke.cpp)
-        target_compile_features(remotelink_webrtc_smoke PRIVATE cxx_std_20)
-        target_link_libraries(remotelink_webrtc_smoke PRIVATE LibDataChannel::LibDataChannel)
+        add_executable(remotelink_websocket_stream_tests tests/websocket_stream_tests.cpp)
+        target_compile_features(remotelink_websocket_stream_tests PRIVATE cxx_std_20)
+        target_link_libraries(remotelink_websocket_stream_tests PRIVATE remotelink_streaming LibDataChannel::LibDataChannel)
+        add_test(NAME remotelink_websocket_stream_tests COMMAND remotelink_websocket_stream_tests)
     endif()
 endif()

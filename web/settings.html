@@ -34,7 +34,7 @@
         <div class="row"><div class="field"><label for="guacamole-resize">窗口调整方式</label><p class="description">浏览器尺寸改变时如何处理远程桌面</p></div><select id="guacamole-resize"><option value="display-update">动态调整远程分辨率</option><option value="reconnect">重新连接并调整</option><option value="none">固定分辨率，仅缩放</option></select></div>
       </section>
       <section class="section"><h3>本地资源</h3>
-        <div class="row"><div class="field"><label for="sound">播放远程声音</label><p class="description">通过 WebRTC 在本机播放 Windows 会话声音</p></div><label class="switch"><input id="sound" type="checkbox"><span></span></label></div>
+        <div class="row"><div class="field"><label for="sound">播放远程声音</label><p class="description">通过 WSS 在本机播放 Windows 会话声音</p></div><label class="switch"><input id="sound" type="checkbox"><span></span></label></div>
         <div class="row"><div class="field"><label for="printer">打印机重定向</label><p class="description">将网关打印队列提供给远程 Windows</p></div><label class="switch"><input id="printer" type="checkbox"><span></span></label></div>
         <div class="row"><div class="field"><label for="files">文件管理</label><p id="files-description" class="description">将 Gateway Files 映射到远程 Windows</p></div><label class="switch"><input id="files" type="checkbox"><span></span></label></div>
         <div class="row"><div class="field"><label for="clipboard">剪贴板</label><p class="description">允许本机与远程 Windows 交换文本</p></div><label class="switch"><input id="clipboard" type="checkbox"><span></span></label></div>
@@ -44,7 +44,7 @@
     </form>
   </main>
 </div>
-<script src="/i18n.js?v=__REMOTELINK_VERSION__&rev=2"></script>
+<script src="/i18n.js?v=__REMOTELINK_VERSION__&rev=3"></script>
 <script>
 const defaults={width:1920,height:1080,bitrate:4000000,maxFps:30,sound:true,printer:true,files:false,clipboard:true,visualPreset:'balanced',wallpaper:true,fontSmoothing:true,fullWindowDrag:true,menuAnimations:false,desktopComposition:true,guacamoleFormat:'webp',guacamoleDpi:96,guacamoleResize:'display-update'};
 document.querySelector('.nav a[href="/admin"]')?.remove();

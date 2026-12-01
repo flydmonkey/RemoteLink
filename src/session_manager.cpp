@@ -4,8 +4,8 @@
 #include "remotelink/security_policy.hpp"
 #include "remotelink/session_identity.hpp"
 #include "remotelink/session.hpp"
-#include "remotelink/webrtc_server.hpp"
-#include "remotelink/webrtc_video_sink.hpp"
+#include "remotelink/websocket_server.hpp"
+#include "remotelink/websocket_video_sink.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -23,11 +23,11 @@ struct SessionManager::ManagedSession {
     std::chrono::steady_clock::time_point started_at;
     std::string state = "connecting";
     RdpFrameSource* source = nullptr;
-    WebRtcVideoSink* sink = nullptr;
+    WebSocketVideoSink* sink = nullptr;
     std::unique_ptr<Session> session;
 };
 
-SessionManager::SessionManager(WebRtcServer& server, std::vector<TargetConfig> targets,
+SessionManager::SessionManager(WebSocketServer& server, std::vector<TargetConfig> targets,
                                std::string allowed_hosts, std::filesystem::path audit_path)
     : server_(server), targets_(std::move(targets)),
       allowed_hosts_(std::move(allowed_hosts)), audit_path_(std::move(audit_path)) {
@@ -45,7 +45,10 @@ SessionManager::SessionManager(WebRtcServer& server, std::vector<TargetConfig> t
     }
 }
 
-SessionManager::~SessionManager() { stop_all(); }
+SessionManager::~SessionManager() {
+    server_.stop();  // Wait for transport callbacks that reference this manager.
+    stop_all();
+}
 
 bool SessionManager::start(const std::string& peer_id, const std::string& target_id,
                            const std::string& host, const std::string& username,
@@ -147,7 +150,7 @@ bool SessionManager::start(const std::string& peer_id, const std::string& target
             server_.send_audio(peer_id, data, size, sample_rate, channels);
         });
         managed->source = source.get();
-        auto sink = std::make_unique<WebRtcVideoSink>(
+        auto sink = std::make_unique<WebSocketVideoSink>(
             server_, peer_id, rdp.width, rdp.height, rdp.max_fps, bitrate);
         managed->sink = sink.get();
         managed->session = std::make_unique<Session>(std::move(source), std::move(sink));

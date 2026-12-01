@@ -1,8 +1,8 @@
 #pragma once
 
 #include "remotelink/encoded_frame.hpp"
-#include "remotelink/ice_advertisement.hpp"
 
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -12,15 +12,13 @@
 #include <vector>
 
 namespace rtc {
-class PeerConnection;
-class Track;
 class WebSocket;
 class WebSocketServer;
 }
 
 namespace remotelink {
 
-class WebRtcServer {
+class WebSocketServer {
 public:
     struct PublicTarget {
         std::string id;
@@ -48,12 +46,11 @@ public:
     using InputHandler = std::function<void(const std::string&, const std::string&)>;
     using BitrateHandler = std::function<bool(const std::string&, std::uint32_t)>;
 
-    WebRtcServer(std::uint16_t signaling_port, std::vector<std::string> access_tokens,
-                 std::string certificate_file = {}, std::string key_file = {},
-                 std::string bind_address = "127.0.0.1");
-    ~WebRtcServer();
+    WebSocketServer(std::uint16_t port, std::vector<std::string> access_tokens);
+    ~WebSocketServer();
+    void stop();
 
-    void send(const std::string& peer_id, const EncodedFrame& frame);
+    bool send(const std::string& peer_id, const EncodedFrame& frame);
     void send_audio(const std::string& peer_id, const std::uint8_t* pcm,
                     std::size_t size, std::uint32_t sample_rate,
                     std::uint16_t channels);
@@ -67,18 +64,21 @@ public:
     void set_bitrate_handler(BitrateHandler handler);
     void set_key_frame_handler(PeerHandler handler);
     void set_close_handler(PeerHandler handler);
-    void set_ice_advertisement(IceAdvertisement advertisement);
+    [[nodiscard]] std::uint16_t port() const;
     [[nodiscard]] std::size_t peer_count() const;
     bool disconnect_peer(const std::string& peer_id);
 
 private:
     struct Peer;
+    std::shared_ptr<Peer> find_peer(const std::string& peer_id) const;
+    void reap_peers(std::stop_token stop_token);
     void accept(const std::shared_ptr<rtc::WebSocket>& socket);
     void handle_message(const std::shared_ptr<Peer>& peer, const std::string& message);
 
     std::unique_ptr<rtc::WebSocketServer> server_;
     std::jthread maintenance_thread_;
     mutable std::mutex mutex_;
+    std::condition_variable peer_closed_;
     std::vector<std::shared_ptr<Peer>> peers_;
     std::vector<PublicTarget> targets_;
     std::vector<std::vector<std::string>> user_target_permissions_;
@@ -88,7 +88,6 @@ private:
     PeerHandler key_frame_handler_;
     PeerHandler close_handler_;
     std::vector<std::string> access_tokens_;
-    IceAdvertisement ice_advertisement_;
     std::uint64_t next_peer_id_ = 1;
 };
 

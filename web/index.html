@@ -150,7 +150,7 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
-      video {
+      #desktop {
         display: block;
         width: 100%;
         aspect-ratio: 16/9;
@@ -412,7 +412,7 @@
       .workspace {
         background: var(--layer-alt);
       }
-      video {
+      #desktop {
         background: var(--canvas);
       }
       button,
@@ -455,7 +455,7 @@
       #auth-error {
         color: var(--danger);
       }
-      :where(button, a, input, textarea, video):focus-visible {
+      :where(button, a, input, textarea, #desktop):focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
       }
@@ -580,7 +580,7 @@
         border-radius: 0;
         background: #000;
       }
-      .app-shell.immersive video {
+      .app-shell.immersive #desktop {
         width: 100%;
         height: 100%;
         max-height: none;
@@ -823,7 +823,7 @@
           background: Highlight;
           box-shadow: none;
         }
-        :where(button, a, input, textarea, video):focus-visible {
+        :where(button, a, input, textarea, #desktop):focus-visible {
           outline-color: Highlight;
         }
         .toolbar-divider {
@@ -1092,17 +1092,7 @@
               >
             </div>
           </div>
-          <video
-            id="desktop"
-            autoplay
-            muted
-            playsinline
-            disablepictureinpicture
-            controlslist="nodownload noplaybackrate noremoteplayback"
-            tabindex="0"
-            hidden
-          ></video>
-          <audio id="remote-audio" autoplay></audio>
+          <canvas id="desktop" tabindex="0" hidden></canvas>
           <img
             id="remote-cursor"
             class="remote-cursor"
@@ -1112,9 +1102,9 @@
         </div>
         <div class="command-info">
           <p id="stream-info">
-            远程桌面：H.264 / WebRTC。点击画面后可使用键盘、鼠标和滚轮。
+            远程桌面：H.264 / WSS。点击画面后可使用键盘、鼠标和滚轮。
           </p>
-          <p id="metrics">等待视频轨道…</p>
+          <p id="metrics">等待视频帧…</p>
         </div>
       </main>
     </div>
@@ -1159,7 +1149,7 @@
           <section class="stats-group">
             <h3>视频</h3>
             <div class="stats-row">
-              <span>状态</span><output id="stat-video-state">等待轨道</output>
+              <span>状态</span><output id="stat-video-state">等待视频帧</output>
             </div>
             <div class="stats-row">
               <span>分辨率</span><output id="stat-resolution">—</output>
@@ -1177,16 +1167,10 @@
           <section class="stats-group">
             <h3>网络</h3>
             <div class="stats-row">
-              <span>WebRTC</span><output id="stat-connection">等待连接</output>
+              <span>WSS</span><output id="stat-connection">等待连接</output>
             </div>
             <div class="stats-row">
-              <span>接收包</span><output id="stat-packets">0</output>
-            </div>
-            <div class="stats-row">
-              <span>丢包</span><output id="stat-packet-loss">0</output>
-            </div>
-            <div class="stats-row">
-              <span>抖动</span><output id="stat-jitter">—</output>
+              <span>媒体消息</span><output id="stat-packets">0</output>
             </div>
             <div class="stats-row">
               <span>传输协议</span><output id="stat-transport">—</output>
@@ -1195,7 +1179,7 @@
           <section class="stats-group">
             <h3>声音</h3>
             <div class="stats-row">
-              <span>音频轨道</span><output id="stat-audio">未提供</output>
+              <span>音频流</span><output id="stat-audio">未提供</output>
             </div>
             <div class="stats-row">
               <span>播放状态</span><output id="stat-audio-state">无声音</output>
@@ -1229,7 +1213,7 @@
           </section>
         </div>
         <footer class="stats-note">
-          RDPGFX Progressive · H.264 视频 · Opus 音频 · RDPDR 打印机
+          RDPGFX Progressive · H.264 视频 · PCM 音频 · RDPDR 打印机
         </footer>
       </section>
     </div>
@@ -1333,7 +1317,8 @@
         </div>
       </form>
     </dialog>
-    <script src="/i18n.js?v=__REMOTELINK_VERSION__&rev=2"></script>
+    <script src="/rdp-media.js?v=__REMOTELINK_VERSION__"></script>
+    <script src="/i18n.js?v=__REMOTELINK_VERSION__&rev=3"></script>
     <script>
       const status = document.querySelector("#status");
       document.querySelector(".brand h1").textContent = "RemoteLink";
@@ -1369,8 +1354,6 @@
         "连接中断，正在重新连接…",
         "请选择远程主机",
         "正在认证…",
-        "信令连接失败",
-        "信令断开，正在恢复…",
         "取消静音",
         "展开工具栏",
         "展开",
@@ -1407,8 +1390,6 @@
           "Connection interrupted, reconnecting…",
           "Select a remote host",
           "Authenticating…",
-          "Signaling connection failed",
-          "Signaling disconnected, recovering…",
           "Unmute",
           "Expand toolbar",
           "Expand",
@@ -1444,8 +1425,6 @@
           "連線中斷，正在重新連線…",
           "請選擇遠端主機",
           "正在驗證…",
-          "信令連線失敗",
-          "信令中斷，正在恢復…",
           "取消靜音",
           "展開工具列",
           "展開",
@@ -1481,8 +1460,6 @@
           "接続が中断されました。再接続中…",
           "リモートホストを選択",
           "認証中…",
-          "シグナリング接続に失敗",
-          "シグナリング切断、復旧中…",
           "ミュート解除",
           "ツールバーを展開",
           "展開",
@@ -1518,8 +1495,6 @@
           "연결이 끊어져 다시 연결 중…",
           "원격 호스트 선택",
           "인증 중…",
-          "시그널링 연결 실패",
-          "시그널링 연결 끊김, 복구 중…",
           "음소거 해제",
           "도구 모음 펼치기",
           "펼치기",
@@ -1541,11 +1516,8 @@
         "编解码器",
         "已解码帧",
         "浏览器丢帧",
-        "接收包",
-        "丢包",
-        "抖动",
         "传输协议",
-        "音频轨道",
+        "音频流",
         "播放状态",
         "服务",
         "打印机",
@@ -1569,11 +1541,8 @@
           "Codec",
           "Decoded frames",
           "Browser drops",
-          "Packets received",
-          "Packets lost",
-          "Jitter",
           "Transport",
-          "Audio track",
+          "Audio stream",
           "Playback",
           "Service",
           "Printer",
@@ -1596,11 +1565,8 @@
           "編解碼器",
           "已解碼幀",
           "瀏覽器丟幀",
-          "接收封包",
-          "遺失封包",
-          "抖動",
           "傳輸協定",
-          "音訊軌道",
+          "音訊串流",
           "播放狀態",
           "服務",
           "印表機",
@@ -1623,11 +1589,8 @@
           "コーデック",
           "デコード済みフレーム",
           "ブラウザードロップ",
-          "受信パケット",
-          "パケット損失",
-          "ジッター",
           "転送プロトコル",
-          "音声トラック",
+          "音声ストリーム",
           "再生状態",
           "サービス",
           "プリンター",
@@ -1650,11 +1613,8 @@
           "코덱",
           "디코딩된 프레임",
           "브라우저 드롭",
-          "수신 패킷",
-          "손실 패킷",
-          "지터",
           "전송 프로토콜",
-          "오디오 트랙",
+          "오디오 스트림",
           "재생 상태",
           "서비스",
           "프린터",
@@ -1680,7 +1640,7 @@
           ]),
         ),
       );
-      const opT = (value) => operationDictionary[value] || value;
+      const opT = (value) => operationDictionary[value] || window.RemoteLinkI18n.t(value);
       function translationRoot(node) {
         if (!(node instanceof Node)) return null;
         const root =
@@ -1732,62 +1692,37 @@
         childList: true,
         subtree: true,
       });
-      const video = document.querySelector("#desktop");
+      const desktop = document.querySelector("#desktop");
       const sessionLoading = document.querySelector("#session-loading");
       const sessionLoadingText = document.querySelector(
         "#session-loading-text",
       );
-      let loadingGeneration = 0;
+      let revealTimer = null;
       function setSessionLoading(text, visible = true) {
-        if (visible) loadingGeneration++;
+        clearTimeout(revealTimer);
+        revealTimer = null;
         sessionLoadingText.textContent = text;
         sessionLoading.hidden = !visible;
       }
+      const frameSample = document.createElement("canvas");
+      frameSample.width = 32;
+      frameSample.height = 18;
+      const sampleContext = frameSample.getContext("2d", { willReadFrequently: true });
       function revealAfterRealFrame() {
-        const generation = loadingGeneration,
-          start = performance.now(),
-          sample = document.createElement("canvas");
-        sample.width = 32;
-        sample.height = 18;
-        const context = sample.getContext("2d", { willReadFrequently: true });
-        const inspect = () => {
-          if (generation !== loadingGeneration || sessionLoading.hidden) return;
-          let whiteRatio = 1;
-          try {
-            context.drawImage(video, 0, 0, sample.width, sample.height);
-            const pixels = context.getImageData(
-              0,
-              0,
-              sample.width,
-              sample.height,
-            ).data;
-            let white = 0;
-            for (let i = 0; i < pixels.length; i += 4)
-              if (pixels[i] > 245 && pixels[i + 1] > 245 && pixels[i + 2] > 245)
-                white++;
-            whiteRatio = white / (pixels.length / 4);
-          } catch {}
-          if (whiteRatio < 0.92 || performance.now() - start > 3500) {
-            setSessionLoading("", false);
-            return;
-          }
-          video.requestVideoFrameCallback
-            ? video.requestVideoFrameCallback(inspect)
-            : setTimeout(inspect, 100);
-        };
-        video.requestVideoFrameCallback
-          ? video.requestVideoFrameCallback(inspect)
-          : setTimeout(() => setSessionLoading("", false), 1200);
+        if (sessionLoading.hidden) return;
+        sampleContext.drawImage(desktop, 0, 0, frameSample.width, frameSample.height);
+        const { data } = sampleContext.getImageData(0, 0, frameSample.width, frameSample.height);
+        let white = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245) white++;
+        const whiteRatio = white / (data.length / 4);
+        if (whiteRatio < 0.92) setSessionLoading("", false);
+        else if (revealTimer === null)
+          revealTimer = setTimeout(() => setSessionLoading("", false), 3500);
       }
-      video.addEventListener("playing", revealAfterRealFrame);
-      const remoteAudio = document.querySelector("#remote-audio");
       const remoteCursor = document.querySelector("#remote-cursor");
-      let pc = null;
-      let input = null;
-      let videoTransceiver = null;
-      let videoReceiver = null;
-      let audioReceiver = null;
-      let audioPlaybackBlocked = false;
+      let player = null;
+      let sessionStarted = false;
       let pointerX = 0;
       let pointerY = 0;
       let accessToken = "";
@@ -1877,67 +1812,33 @@
       const streamInfo = document.querySelector("#stream-info");
       const pressedKeys = new Map();
       const pressedButtons = new Set();
-      let lastVideoSample = null;
-      let lastAudioSample = null;
-      let adaptiveBitrate = 0,
-        adaptivePackets = null,
-        healthyNetworkSamples = 0;
-      async function adaptVideoBitrate() {
-        if (
-          !pc ||
-          pc.connectionState !== "connected" ||
-          ws?.readyState !== WebSocket.OPEN
-        )
-          return;
-        const stats = await pc.getStats();
-        let inbound;
-        stats.forEach((report) => {
-          if (report.type === "inbound-rtp" && report.kind === "video")
-            inbound = report;
-        });
-        if (!inbound) return;
-        const received = Number(inbound.packetsReceived) || 0,
-          lost = Number(inbound.packetsLost) || 0,
-          total = received + lost;
-        let loss = 0;
-        if (adaptivePackets) {
-          const deltaTotal = total - adaptivePackets.total,
-            deltaLost = lost - adaptivePackets.lost;
-          if (deltaTotal > 0) loss = Math.max(0, deltaLost / deltaTotal);
-        }
-        adaptivePackets = { total, lost };
-        let rtt = 0;
-        stats.forEach((report) => {
-          if (
-            report.type === "candidate-pair" &&
-            report.state === "succeeded" &&
-            report.currentRoundTripTime
-          )
-            rtt = Math.max(rtt, report.currentRoundTripTime);
-        });
-        if (!adaptiveBitrate) adaptiveBitrate = sessionOptions.bitrate;
-        const maximum = sessionOptions.bitrate;
+      let previousSample = null;
+      let roundTripMs = null;
+      let pingId = 0;
+      let pingSent = 0;
+      let adaptiveBitrate = 0;
+      let previousDrops = 0;
+      let healthySamples = 0;
+      function adaptVideoBitrate() {
+        if (!sessionStarted || ws?.readyState !== WebSocket.OPEN || !player) return;
+        const congested = player.drops > previousDrops || roundTripMs > 300;
+        previousDrops = player.drops;
         let next = adaptiveBitrate;
-        if (loss > 0.03 || rtt > 0.3) {
-          next = Math.max(
-            500000,
-            Math.floor((adaptiveBitrate * 0.72) / 100000) * 100000,
-          );
-          healthyNetworkSamples = 0;
-        } else if (loss < 0.01 && rtt < 0.18 && ++healthyNetworkSamples >= 3) {
-          next = Math.min(
-            maximum,
-            Math.ceil((adaptiveBitrate * 1.15) / 100000) * 100000,
-          );
-          healthyNetworkSamples = 0;
+        if (congested) {
+          next = Math.max(500000, Math.floor(adaptiveBitrate * 0.72 / 100000) * 100000);
+          healthySamples = 0;
+        } else if (roundTripMs !== null && roundTripMs < 180 && ++healthySamples >= 3) {
+          next = Math.min(sessionOptions.bitrate, Math.ceil(adaptiveBitrate * 1.15 / 100000) * 100000);
+          healthySamples = 0;
         }
         if (next !== adaptiveBitrate) {
           adaptiveBitrate = next;
           ws.send(JSON.stringify({ type: "set-bitrate", bitrate: next }));
-          metrics.textContent = `自动码率 ${(next / 1000000).toFixed(1)} Mbps · 丢包 ${(loss * 100).toFixed(1)}%`;
         }
+        pingSent = performance.now();
+        ws.send(JSON.stringify({ type: "ping", id: ++pingId }));
       }
-      setInterval(() => adaptVideoBitrate().catch(() => {}), 5000);
+      setInterval(adaptVideoBitrate, 5000);
       let textDialogResolve = null;
       let conflictDialogResolve = null;
       function finishTextDialog(value) {
@@ -2002,9 +1903,6 @@
         event.preventDefault();
         finishConflictDialog("cancel");
       });
-      const h264Codecs = RTCRtpReceiver.getCapabilities("video").codecs.filter(
-        (codec) => codec.mimeType.toLowerCase() === "video/h264",
-      );
       const themeToggle = document.querySelector("#theme-toggle");
       const themeNames = { system: "系统", light: "浅色", dark: "深色" };
       const themeOrder = ["system", "light", "dark"];
@@ -2068,207 +1966,163 @@
 
       let ws;
       let reconnectTimer = null;
-      function createPeerConnection() {
-        if (pc) pc.close();
-        pc = new RTCPeerConnection({ iceServers: [] });
-        window.remoteGatewayPeerConnection = pc;
-        input = null;
-        videoReceiver = null;
-        audioReceiver = null;
-        videoTransceiver = null;
-        lastVideoSample = null;
-        lastAudioSample = null;
-        video.srcObject = null;
-        remoteAudio.srcObject = null;
-        pc.ondatachannel = (event) => {
-          input = event.channel;
-          input.onopen = () => {
-            secureAttention.disabled = false;
-            pasteText.disabled = false;
-          };
-          input.onmessage = (event) => {
-            try {
-              const message = JSON.parse(event.data);
-              if (message.type === "cursor-system") {
-                remoteCursor.hidden = true;
-                remoteCursor.style.display = "none";
-                video.style.cursor = message.hidden ? "none" : "default";
-                return;
-              }
-              if (message.type !== "cursor" || !message.pixels) return;
-              const width = Number(message.width);
-              const height = Number(message.height);
-              if (!width || !height || width > 256 || height > 256) return;
-              const binary = atob(message.pixels);
-              const pixels = new Uint8ClampedArray(binary.length);
-              for (let index = 0; index < binary.length; index++)
-                pixels[index] = binary.charCodeAt(index);
-              const source = document.createElement("canvas");
-              source.width = width;
-              source.height = height;
-              source
-                .getContext("2d")
-                .putImageData(new ImageData(pixels, width, height), 0, 0);
-              const scale = Math.min(1, 128 / width, 128 / height);
-              const output = document.createElement("canvas");
-              output.width = Math.max(1, Math.round(width * scale));
-              output.height = Math.max(1, Math.round(height * scale));
-              const outputContext = output.getContext("2d");
-              outputContext.drawImage(
-                source,
-                0,
-                0,
-                output.width,
-                output.height,
-              );
-              const cursorImage = outputContext.getImageData(
-                0,
-                0,
-                output.width,
-                output.height,
-              );
-              let opaque = 0,
-                bright = 0;
-              for (let index = 0; index < cursorImage.data.length; index += 4) {
-                if (cursorImage.data[index + 3] < 64) continue;
-                opaque++;
-                if (
-                  cursorImage.data[index] +
-                    cursorImage.data[index + 1] +
-                    cursorImage.data[index + 2] >
-                  480
-                )
-                  bright++;
-              }
-              if (opaque && bright < opaque / 8) {
-                const outlined = new Uint8ClampedArray(cursorImage.data);
-                for (let y = 0; y < output.height; y++)
-                  for (let x = 0; x < output.width; x++) {
-                    const index = (y * output.width + x) * 4;
-                    if (cursorImage.data[index + 3] >= 64) continue;
-                    let neighbor = false;
-                    for (let dy = -1; dy <= 1 && !neighbor; dy++)
-                      for (let dx = -1; dx <= 1; dx++) {
-                        const nx = x + dx,
-                          ny = y + dy;
-                        if (
-                          nx >= 0 &&
-                          nx < output.width &&
-                          ny >= 0 &&
-                          ny < output.height &&
-                          cursorImage.data[(ny * output.width + nx) * 4 + 3] >=
-                            64
-                        ) {
-                          neighbor = true;
-                          break;
-                        }
-                      }
-                    if (neighbor) {
-                      outlined[index] = 255;
-                      outlined[index + 1] = 255;
-                      outlined[index + 2] = 255;
-                      outlined[index + 3] = 255;
+      function closeMedia() {
+        sessionStarted = false;
+        player?.close();
+        player = null;
+        clearTimeout(revealTimer);
+        revealTimer = null;
+        previousSample = null;
+        roundTripMs = null;
+        previousDrops = 0;
+        healthySamples = 0;
+        releaseInputs();
+        secureAttention.disabled = true;
+        pasteText.disabled = true;
+        remoteCursor.hidden = true;
+        remoteCursor.style.display = "none";
+        desktop.style.cursor = "default";
+        updateAudioControl();
+      }
+
+      function mediaError(error) {
+        if (ws) {
+          ws.onclose = null;
+          ws.close();
+          ws = null;
+        }
+        closeMedia();
+        const message = opT("浏览器无法解码 H.264，请通过 HTTPS 使用支持 H.264 的浏览器。");
+        setSessionLoading(message);
+        status.textContent = message;
+        console.warn("H.264 playback unavailable", error);
+      }
+
+      function applyCursor(message) {
+        try {
+          if (message.type === "cursor-system") {
+            remoteCursor.hidden = true;
+            remoteCursor.style.display = "none";
+            desktop.style.cursor = message.hidden ? "none" : "default";
+            return;
+          }
+          if (message.type !== "cursor" || !message.pixels) return;
+          const width = Number(message.width);
+          const height = Number(message.height);
+          if (!width || !height || width > 256 || height > 256) return;
+          const binary = atob(message.pixels);
+          const pixels = new Uint8ClampedArray(binary.length);
+          for (let index = 0; index < binary.length; index++)
+            pixels[index] = binary.charCodeAt(index);
+          const source = document.createElement("canvas");
+          source.width = width;
+          source.height = height;
+          source
+            .getContext("2d")
+            .putImageData(new ImageData(pixels, width, height), 0, 0);
+          const scale = Math.min(1, 128 / width, 128 / height);
+          const output = document.createElement("canvas");
+          output.width = Math.max(1, Math.round(width * scale));
+          output.height = Math.max(1, Math.round(height * scale));
+          const outputContext = output.getContext("2d");
+          outputContext.drawImage(
+            source,
+            0,
+            0,
+            output.width,
+            output.height,
+          );
+          const cursorImage = outputContext.getImageData(
+            0,
+            0,
+            output.width,
+            output.height,
+          );
+          let opaque = 0,
+            bright = 0;
+          for (let index = 0; index < cursorImage.data.length; index += 4) {
+            if (cursorImage.data[index + 3] < 64) continue;
+            opaque++;
+            if (
+              cursorImage.data[index] +
+                cursorImage.data[index + 1] +
+                cursorImage.data[index + 2] >
+              480
+            )
+              bright++;
+          }
+          if (opaque && bright < opaque / 8) {
+            const outlined = new Uint8ClampedArray(cursorImage.data);
+            for (let y = 0; y < output.height; y++)
+              for (let x = 0; x < output.width; x++) {
+                const index = (y * output.width + x) * 4;
+                if (cursorImage.data[index + 3] >= 64) continue;
+                let neighbor = false;
+                for (let dy = -1; dy <= 1 && !neighbor; dy++)
+                  for (let dx = -1; dx <= 1; dx++) {
+                    const nx = x + dx,
+                      ny = y + dy;
+                    if (
+                      nx >= 0 &&
+                      nx < output.width &&
+                      ny >= 0 &&
+                      ny < output.height &&
+                      cursorImage.data[(ny * output.width + nx) * 4 + 3] >=
+                        64
+                    ) {
+                      neighbor = true;
+                      break;
                     }
                   }
-                outputContext.putImageData(
-                  new ImageData(outlined, output.width, output.height),
-                  0,
-                  0,
-                );
+                if (neighbor) {
+                  outlined[index] = 255;
+                  outlined[index + 1] = 255;
+                  outlined[index + 2] = 255;
+                  outlined[index + 3] = 255;
+                }
               }
-              const hotspotX = Math.max(
-                0,
-                Math.min(
-                  output.width - 1,
-                  Math.round(Number(message.hotspotX || 0) * scale),
-                ),
-              );
-              const hotspotY = Math.max(
-                0,
-                Math.min(
-                  output.height - 1,
-                  Math.round(Number(message.hotspotY || 0) * scale),
-                ),
-              );
-              remoteCursor.src = output.toDataURL("image/png");
-              remoteCursor.width = output.width;
-              remoteCursor.height = output.height;
-              remoteCursor.style.setProperty(
-                "--cursor-hotspot-x",
-                `${-hotspotX}px`,
-              );
-              remoteCursor.style.setProperty(
-                "--cursor-hotspot-y",
-                `${-hotspotY}px`,
-              );
-              remoteCursor.hidden = false;
-              video.style.cursor = "none";
-            } catch (error) {
-              console.warn("Unable to apply remote cursor", error);
-            }
-          };
-          input.onclose = () => {
-            secureAttention.disabled = true;
-            pasteText.disabled = true;
-            video.style.cursor = "default";
-            remoteCursor.style.display = "none";
-          };
-        };
-        pc.ontrack = (event) => {
-          if (event.track.kind === "audio") {
-            audioReceiver = event.receiver;
-            remoteAudio.srcObject =
-              event.streams[0] || new MediaStream([event.track]);
-            updateAudioControl();
-            remoteAudio
-              .play()
-              .then(() => {
-                audioPlaybackBlocked = false;
-              })
-              .catch(() => {
-                audioPlaybackBlocked = true;
-                status.textContent = "声音已连接，点击远程画面启用播放";
-              });
-          } else {
-            videoReceiver = event.receiver;
-            video.srcObject =
-              event.streams[0] || new MediaStream([event.track]);
-            video.muted = true;
-            video.play().catch((error) => {
-              status.textContent = `视频播放被浏览器阻止：${error.message}（请点击画面）`;
-            });
-          }
-        };
-        pc.onconnectionstatechange = () => {
-          status.textContent =
-            pc.connectionState === "connected" && rdpState
-              ? `远程会话：${rdpState}`
-              : `WebRTC: ${pc.connectionState}`;
-          if (pc.connectionState === "failed")
-            setSessionLoading(opT("连接中断，正在重新连接…"));
-          if (
-            pc.connectionState === "failed" &&
-            ws?.readyState < WebSocket.CLOSING
-          )
-            ws.close();
-        };
-        pc.onicecandidate = (event) => {
-          if (event.candidate && ws?.readyState === WebSocket.OPEN) {
-            ws.send(
-              JSON.stringify({
-                type: "candidate",
-                candidate: event.candidate.candidate,
-                mid: event.candidate.sdpMid,
-              }),
+            outputContext.putImageData(
+              new ImageData(outlined, output.width, output.height),
+              0,
+              0,
             );
           }
-        };
+          const hotspotX = Math.max(
+            0,
+            Math.min(
+              output.width - 1,
+              Math.round(Number(message.hotspotX || 0) * scale),
+            ),
+          );
+          const hotspotY = Math.max(
+            0,
+            Math.min(
+              output.height - 1,
+              Math.round(Number(message.hotspotY || 0) * scale),
+            ),
+          );
+          remoteCursor.src = output.toDataURL("image/png");
+          remoteCursor.width = output.width;
+          remoteCursor.height = output.height;
+          remoteCursor.style.setProperty(
+            "--cursor-hotspot-x",
+            `${-hotspotX}px`,
+          );
+          remoteCursor.style.setProperty(
+            "--cursor-hotspot-y",
+            `${-hotspotY}px`,
+          );
+          remoteCursor.hidden = false;
+          desktop.style.cursor = "none";
+        } catch (error) {
+          console.warn("Unable to apply remote cursor", error);
+        }
       }
 
       function showTargets(targets) {
         hosts.replaceChildren();
         chooser.hidden = false;
-        video.hidden = true;
+        desktop.hidden = true;
         remoteToolbar.hidden = true;
         workspace.classList.remove("has-session");
         fullscreen.hidden = true;
@@ -2294,7 +2148,7 @@
         selectedTarget = target.id;
         rdpState = opT("正在连接 Windows…");
         chooser.hidden = true;
-        video.hidden = false;
+        desktop.hidden = false;
         remoteToolbar.hidden = false;
         workspace.classList.add("has-session");
         setImmersive(true);
@@ -2303,15 +2157,34 @@
         pasteText.hidden = false;
         secureAttention.disabled = true;
         pasteText.disabled = true;
-        video.style.aspectRatio = `${width} / ${height}`;
-        streamInfo.textContent = `远程桌面：H.264 / WebRTC / ${width}×${height} / 30 FPS。点击画面后可使用键盘、鼠标和滚轮。`;
+        desktop.style.aspectRatio = `${width} / ${height}`;
+        streamInfo.textContent = `${opT("远程桌面：H.264 / WSS。点击画面后可使用键盘、鼠标和滚轮。")} ${width}×${height} · ${sessionOptions.maxFps} FPS`;
         const connectingText = opT("正在连接 {name}…").replace(
           "{name}",
           target.name,
         );
         status.textContent = connectingText;
         setSessionLoading(connectingText);
-        createPeerConnection();
+        closeMedia();
+        if (!window.VideoDecoder || !window.EncodedVideoChunk) {
+          mediaError("WebCodecs unavailable");
+          return;
+        }
+        adaptiveBitrate = sessionOptions.bitrate;
+        player = new RdpMediaPlayer(desktop, {
+          sound: sessionOptions.sound,
+          onFrame: revealAfterRealFrame,
+          onAudio: () => {
+            updateAudioControl();
+            if (player.audio?.state !== "running")
+              status.textContent = opT("点击画面启用声音");
+          },
+          onError: mediaError,
+          requestKeyFrame: () => {
+            if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "key-frame" }));
+          },
+        });
+        updateAudioControl();
         ws.send(
           JSON.stringify({
             type: "start",
@@ -2354,16 +2227,22 @@
         location.replace("/");
       });
 
-      function connectSignaling() {
+      function connectSessionSocket() {
         if (reconnectTimer) clearTimeout(reconnectTimer);
         const scheme = location.protocol === "https:" ? "wss" : "ws";
         const socket = new WebSocket(`${scheme}://${location.host}/ws`);
         ws = socket;
+        socket.binaryType = "arraybuffer";
         socket.onopen = () =>
           socket.send(
             JSON.stringify({ type: "authenticate", token: accessToken }),
           );
-        socket.onmessage = async (event) => {
+        socket.onmessage = (event) => {
+          if (ws !== socket) return;
+          if (event.data instanceof ArrayBuffer) {
+            if (sessionStarted) player?.receive(event.data);
+            return;
+          }
           const message = JSON.parse(event.data);
           if (message.type === "authenticated") {
             if (login.open) login.close();
@@ -2388,6 +2267,20 @@
                 height: 1080,
               });
             else location.replace("/");
+            return;
+          }
+          if (message.type === "started") {
+            sessionStarted = true;
+            secureAttention.disabled = false;
+            pasteText.disabled = false;
+            return;
+          }
+          if (message.type === "cursor" || message.type === "cursor-system") {
+            applyCursor(message);
+            return;
+          }
+          if (message.type === "pong" && message.id === pingId) {
+            roundTripMs = performance.now() - pingSent;
             return;
           }
           if (message.type === "error") {
@@ -2420,19 +2313,8 @@
             return;
           }
           if (message.type === "stopped") {
-            if (pc) {
-              pc.close();
-              pc = null;
-            }
-            input = null;
-            secureAttention.disabled = true;
-            pasteText.disabled = true;
+            closeMedia();
             rdpState = "";
-            videoReceiver = null;
-            audioReceiver = null;
-            videoTransceiver = null;
-            video.srcObject = null;
-            remoteAudio.srcObject = null;
             if (location.pathname.startsWith("/session")) {
               sessionStorage.removeItem("remotelink-session");
               if (reconnectTimer) {
@@ -2461,28 +2343,15 @@
             login.showModal();
             return;
           }
-          if (message.type === "offer") {
-            await pc.setRemoteDescription(message);
-            videoTransceiver = pc
-              .getTransceivers()
-              .find((item) => item.receiver.track.kind === "video");
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            socket.send(JSON.stringify({ type: "answer", sdp: answer.sdp }));
-          }
-          if (message.type === "candidate") {
-            await pc.addIceCandidate({
-              candidate: message.candidate,
-              sdpMid: message.mid,
-            });
-          }
         };
-        socket.onerror = () => (status.textContent = opT("信令连接失败"));
+        socket.onerror = () => (status.textContent = opT("会话连接失败"));
         socket.onclose = () => {
           if (ws !== socket) return;
+          closeMedia();
           if (accessToken) {
-            status.textContent = opT("信令断开，正在恢复…");
-            reconnectTimer = setTimeout(connectSignaling, 1000);
+            status.textContent = opT("会话连接中断，正在重连…");
+            setSessionLoading(status.textContent);
+            reconnectTimer = setTimeout(connectSessionSocket, 1000);
           }
         };
       }
@@ -2511,7 +2380,7 @@
           ws.onclose = null;
           ws.close();
         }
-        connectSignaling();
+        connectSessionSocket();
       });
       const pendingSession = (() => {
         try {
@@ -2528,24 +2397,6 @@
         (pendingSession?.target || pendingSession?.host) &&
         pendingSession?.accessToken
       ) {
-        if (!localStorage.getItem("remotelink-audio-fix-v2")) {
-          pendingSession.sound = true;
-          pendingSession.printer = true;
-          sessionStorage.setItem(
-            "remotelink-session",
-            JSON.stringify(pendingSession),
-          );
-          try {
-            const migrated = JSON.parse(
-              localStorage.getItem("remotelink-settings") || "{}",
-            );
-            localStorage.setItem(
-              "remotelink-settings",
-              JSON.stringify({ ...migrated, sound: true, printer: true }),
-            );
-          } catch {}
-          localStorage.setItem("remotelink-audio-fix-v2", "enabled");
-        }
         accessToken = pendingSession.accessToken;
         selectedTarget = pendingSession.target;
         selectedHost = pendingSession.host || "";
@@ -2571,7 +2422,7 @@
         downloadPrint.hidden = !sessionOptions.printer;
         printSessionStartedMs = Number(pendingSession.startedAt) || 0;
         status.textContent = opT("正在连接…");
-        connectSignaling();
+        connectSessionSocket();
       }
       const fragment = new URLSearchParams(location.hash.slice(1));
       const localhostBootstrap = fragment.get("token");
@@ -2593,38 +2444,26 @@
           `${location.pathname}${location.search}`,
         );
         status.textContent = opT("正在认证…");
-        connectSignaling();
+        connectSessionSocket();
       } else {
         location.replace("/");
       }
 
       function send(payload) {
-        if (input?.readyState === "open") input.send(JSON.stringify(payload));
+        if (sessionStarted && ws?.readyState === WebSocket.OPEN)
+          ws.send(JSON.stringify({ type: "input", event: payload }));
       }
-      document.addEventListener(
-        "pointerdown",
-        () => {
-          if (
-            remoteAudio.srcObject &&
-            (remoteAudio.paused || audioPlaybackBlocked)
-          ) {
-            remoteAudio
-              .play()
-              .then(() => {
-                audioPlaybackBlocked = false;
-              })
-              .catch(() => {});
-          }
-        },
-        { capture: true },
-      );
+      document.addEventListener("pointerdown", () => player?.resumeAudio(), { capture: true });
+      document.addEventListener("keydown", () => player?.resumeAudio(), { capture: true });
+      let muted = false;
       let remoteVolume = Math.max(
         0,
         Math.min(1, Number(localStorage.getItem("remotelink-volume") ?? 1)),
       );
-      remoteAudio.volume = remoteVolume;
       function updateAudioControl() {
-        const silent = remoteAudio.muted || remoteVolume === 0;
+        const silent = muted || remoteVolume === 0;
+        player?.setVolume(silent ? 0 : remoteVolume);
+        toggleAudio.disabled = !sessionOptions.sound;
         toggleAudio.setAttribute(
           "aria-label",
           opT(silent ? "取消静音" : "静音"),
@@ -2634,13 +2473,13 @@
           : `音量 ${Math.round(remoteVolume * 100)}% · 点击静音`;
         toggleAudio.classList.toggle(
           "print-ready",
-          !silent && remoteAudio.srcObject !== null,
+          !silent && Boolean(player?.audioBytes),
         );
       }
       toggleAudio.addEventListener("click", () => {
-        remoteAudio.muted = !remoteAudio.muted;
+        muted = !muted;
         updateAudioControl();
-        status.textContent = remoteAudio.muted
+        status.textContent = muted
           ? "远程声音已静音"
           : `远程声音音量 ${Math.round(remoteVolume * 100)}%`;
       });
@@ -2652,8 +2491,7 @@
             0,
             Math.min(1, remoteVolume + (event.deltaY < 0 ? 0.05 : -0.05)),
           );
-          remoteAudio.volume = remoteVolume;
-          remoteAudio.muted = false;
+          muted = false;
           localStorage.setItem("remotelink-volume", String(remoteVolume));
           updateAudioControl();
           status.textContent = `远程声音音量 ${Math.round(remoteVolume * 100)}%`;
@@ -3068,7 +2906,7 @@
           status.textContent = `浏览器未允许全屏：${error.message}`;
         }
         updateFullscreenButton();
-        video.focus();
+        desktop.focus();
       });
       updateFullscreenButton();
       toolbarToggle.addEventListener("click", () => {
@@ -3091,7 +2929,7 @@
           send({ type: "key", code, key, down: true });
         for (const [code, key] of [...keys].reverse())
           send({ type: "key", code, key, down: false });
-        video.focus();
+        desktop.focus();
       });
       pasteText.addEventListener("click", () => {
         pasteValue.value = "";
@@ -3104,11 +2942,11 @@
         event.preventDefault();
         if (pasteValue.value) send({ type: "text", text: pasteValue.value });
         pasteDialog.close();
-        video.focus();
+        desktop.focus();
       });
       function updatePointer(event) {
-        const rect = video.getBoundingClientRect();
-        const style = getComputedStyle(video);
+        const rect = desktop.getBoundingClientRect();
+        const style = getComputedStyle(desktop);
         const borderLeft = parseFloat(style.borderLeftWidth) || 0;
         const borderTop = parseFloat(style.borderTopWidth) || 0;
         const borderRight = parseFloat(style.borderRightWidth) || 0;
@@ -3127,8 +2965,8 @@
           1,
           rect.height - borderTop - borderBottom - paddingTop - paddingBottom,
         );
-        const sourceWidth = video.videoWidth || sessionOptions.width || 1280;
-        const sourceHeight = video.videoHeight || sessionOptions.height || 720;
+        const sourceWidth = (player?.frames && desktop.width) || sessionOptions.width || 1280;
+        const sourceHeight = (player?.frames && desktop.height) || sessionOptions.height || 720;
         const scale = Math.min(
           contentWidth / sourceWidth,
           contentHeight / sourceHeight,
@@ -3143,7 +2981,7 @@
         pointerY = Math.max(0, Math.min(1, rawY));
         return rawX >= 0 && rawX <= 1 && rawY >= 0 && rawY <= 1;
       }
-      video.addEventListener("pointermove", (event) => {
+      desktop.addEventListener("pointermove", (event) => {
         if (!remoteCursor.hidden) {
           remoteCursor.style.left = `${event.clientX}px`;
           remoteCursor.style.top = `${event.clientY}px`;
@@ -3157,21 +2995,20 @@
           buttons: event.buttons,
         });
       });
-      video.addEventListener("pointerenter", (event) => {
+      desktop.addEventListener("pointerenter", (event) => {
         if (!remoteCursor.hidden) {
           remoteCursor.style.left = `${event.clientX}px`;
           remoteCursor.style.top = `${event.clientY}px`;
           remoteCursor.style.display = "block";
         }
       });
-      video.addEventListener("pointerleave", () => {
+      desktop.addEventListener("pointerleave", () => {
         remoteCursor.style.display = "none";
       });
-      video.addEventListener("pointerdown", (event) => {
+      desktop.addEventListener("pointerdown", (event) => {
         if (!updatePointer(event)) return;
-        video.play().catch(() => {});
-        video.focus();
-        video.setPointerCapture(event.pointerId);
+        desktop.focus();
+        desktop.setPointerCapture(event.pointerId);
         pressedButtons.add(event.button);
         send({
           type: "pointer-button",
@@ -3182,7 +3019,7 @@
         });
         event.preventDefault();
       });
-      video.addEventListener("pointerup", (event) => {
+      desktop.addEventListener("pointerup", (event) => {
         updatePointer(event);
         send({
           type: "pointer-button",
@@ -3193,8 +3030,8 @@
         });
         pressedButtons.delete(event.button);
       });
-      video.addEventListener("pointercancel", releaseInputs);
-      video.addEventListener(
+      desktop.addEventListener("pointercancel", releaseInputs);
+      desktop.addEventListener(
         "wheel",
         (event) => {
           send({ type: "wheel", delta: Math.round(-event.deltaY / 3) });
@@ -3202,13 +3039,13 @@
         },
         { passive: false },
       );
-      video.addEventListener("contextmenu", (event) => event.preventDefault());
-      video.addEventListener("keydown", (event) => {
+      desktop.addEventListener("contextmenu", (event) => event.preventDefault());
+      desktop.addEventListener("keydown", (event) => {
         pressedKeys.set(event.code, event.key);
         send({ type: "key", code: event.code, key: event.key, down: true });
         event.preventDefault();
       });
-      video.addEventListener("keyup", (event) => {
+      desktop.addEventListener("keyup", (event) => {
         send({ type: "key", code: event.code, key: event.key, down: false });
         pressedKeys.delete(event.code);
         event.preventDefault();
@@ -3218,116 +3055,39 @@
         if (document.hidden) releaseInputs();
       });
       async function updateStatistics() {
-        if (!videoReceiver) {
-          document.querySelector("#metrics").textContent =
-            `视频协商：${videoTransceiver?.currentDirection || "等待"} · H.264能力 ${h264Codecs.length}`;
-          stat("stat-video-state").textContent = "等待轨道";
-          stat("stat-connection").textContent =
-            pc?.connectionState || "等待连接";
-          return;
-        }
+        const media = player;
+        const now = performance.now();
+        const sample = {
+          time: now,
+          frames: media?.frames || 0,
+          videoBytes: media?.videoBytes || 0,
+          audioBytes: media?.audioBytes || 0,
+        };
+        const elapsed = previousSample ? (now - previousSample.time) / 1000 : 0;
+        const rate = key => elapsed > 0 ? (sample[key] - previousSample[key]) / elapsed : 0;
+        const fps = rate("frames");
+        const bitrate = formatRate(8 * rate("videoBytes"));
+        const audioBitrate = formatRate(8 * rate("audioBytes"));
+        previousSample = sample;
         try {
-          const reports = await pc.getStats();
-          const values = [...reports.values()];
-          const inbound = values.find(
-            (report) =>
-              report.type === "inbound-rtp" && report.kind === "video",
-          );
-          const audio = values.find(
-            (report) =>
-              report.type === "inbound-rtp" && report.kind === "audio",
-          );
-          const pair =
-            values.find(
-              (report) =>
-                report.type === "candidate-pair" &&
-                report.state === "succeeded" &&
-                report.nominated,
-            ) ||
-            values.find(
-              (report) =>
-                report.type === "candidate-pair" &&
-                report.state === "succeeded",
-            );
-          const codec = inbound ? reports.get(inbound.codecId) : null;
-          let fps = 0,
-            bitrate = 0;
-          if (inbound && lastVideoSample) {
-            const seconds =
-              (inbound.timestamp - lastVideoSample.timestamp) / 1000;
-            if (seconds > 0) {
-              fps =
-                ((inbound.framesDecoded || 0) - lastVideoSample.frames) /
-                seconds;
-              bitrate =
-                (((inbound.bytesReceived || 0) - lastVideoSample.bytes) * 8) /
-                seconds;
-            }
-          }
-          if (inbound)
-            lastVideoSample = {
-              timestamp: inbound.timestamp,
-              frames: inbound.framesDecoded || 0,
-              bytes: inbound.bytesReceived || 0,
-            };
-          let audioBitrate = 0;
-          if (audio && lastAudioSample) {
-            const seconds =
-              (audio.timestamp - lastAudioSample.timestamp) / 1000;
-            if (seconds > 0)
-              audioBitrate =
-                (((audio.bytesReceived || 0) - lastAudioSample.bytes) * 8) /
-                seconds;
-          }
-          if (audio)
-            lastAudioSample = {
-              timestamp: audio.timestamp,
-              bytes: audio.bytesReceived || 0,
-            };
-          document.querySelector("#metrics").textContent = inbound
-            ? `${fps ? fps.toFixed(1) : "—"} FPS · ${formatRate(bitrate)} · ${video.videoWidth}×${video.videoHeight}`
-            : "视频轨道已建立，等待媒体包…";
-          stat("stat-fps").textContent = fps ? `${fps.toFixed(1)}` : "—";
-          stat("stat-bitrate").textContent = bitrate
-            ? formatRate(bitrate)
-            : "—";
-          stat("stat-latency").textContent =
-            pair?.currentRoundTripTime != null
-              ? `${Math.round(pair.currentRoundTripTime * 1000)} ms`
-              : "—";
-          stat("stat-video-state").textContent = inbound
-            ? "正在解码"
-            : "等待媒体包";
-          stat("stat-resolution").textContent = video.videoWidth
-            ? `${video.videoWidth} × ${video.videoHeight}`
-            : "—";
-          stat("stat-codec").textContent =
-            codec?.mimeType?.split("/")[1] || "H.264";
-          stat("stat-frames").textContent = number(inbound?.framesDecoded);
-          stat("stat-video-drops").textContent = number(inbound?.framesDropped);
-          stat("stat-connection").textContent =
-            pc.connectionState === "connected" ? "已连接" : pc.connectionState;
-          stat("stat-packets").textContent = number(inbound?.packetsReceived);
-          stat("stat-packet-loss").textContent = number(inbound?.packetsLost);
-          stat("stat-jitter").textContent =
-            inbound?.jitter != null
-              ? `${(inbound.jitter * 1000).toFixed(1)} ms`
-              : "—";
-          stat("stat-transport").textContent =
-            pair?.protocol?.toUpperCase() || "UDP / DTLS / SRTP";
-          stat("stat-codec").textContent =
-            sessionOptions.encoder === "hardware"
-              ? "H264 · 软件回退"
-              : "H264 · OpenH264";
-          stat("stat-audio").textContent = audio ? "已接收" : "未提供";
-          stat("stat-audio-state").textContent = audio
-            ? remoteAudio.muted || remoteAudio.volume === 0
-              ? "浏览器已静音"
-              : audio.audioLevel > 0
-                ? "正在播放"
-                : "当前无声"
-            : "无声音";
-          stat("stat-audio-bitrate").textContent = formatRate(audioBitrate);
+          stat("stat-fps").textContent = fps.toFixed(1);
+          stat("stat-bitrate").textContent = bitrate;
+          stat("stat-latency").textContent = roundTripMs === null ? "—" : `${Math.round(roundTripMs)} ms`;
+          stat("stat-video-state").textContent = sample.frames ? "正在解码" : "等待视频帧";
+          stat("stat-resolution").textContent = sample.frames ? `${desktop.width} × ${desktop.height}` : "—";
+          stat("stat-codec").textContent = media?.codec || "H.264";
+          stat("stat-frames").textContent = number(sample.frames);
+          stat("stat-video-drops").textContent = number(media?.drops);
+          stat("stat-connection").textContent = sessionStarted ? "已连接" : "等待连接";
+          stat("stat-packets").textContent = number(media?.messages);
+          stat("stat-transport").textContent = ws ? new URL(ws.url).protocol.slice(0, -1).toUpperCase() : "—";
+          stat("stat-audio").textContent = sample.audioBytes ? "PCM" : "未提供";
+          stat("stat-audio-state").textContent = !sample.audioBytes ? "无声音" :
+            muted || remoteVolume === 0 ? "浏览器已静音" :
+            media.audio?.state === "running" ? "正在播放" : opT("点击画面启用声音");
+          stat("stat-audio-bitrate").textContent = audioBitrate;
+          document.querySelector("#metrics").textContent = sample.frames ?
+            `${fps.toFixed(1)} FPS · ${bitrate} · ${desktop.width}×${desktop.height}` : "等待视频帧…";
           stat("stat-printer").textContent = sessionOptions.printer
             ? "已重定向"
             : "未启用";

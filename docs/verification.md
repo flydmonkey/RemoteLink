@@ -5,34 +5,33 @@ The LAN release is verified with the following gates:
 1. `cmake --build build --parallel` succeeds.
 2. `ctest --test-dir build --output-on-failure` passes core queue, pacing,
    and exact host allow-list tests.
-3. HTTPS `/healthz` reports `status=ok` and `tls=true`; plain HTTP is rejected.
+3. In the default TLS configuration, HTTPS `/healthz` reports `status=ok`
+   and the same port rejects plain HTTP.
 4. `tests/signaling_smoke.py` proves an invalid WSS token is rejected and a
    valid token is accepted.
-5. `remotelink_webrtc_smoke` authenticates, negotiates WebRTC, receives at
-   least three H.264 RTP packets, opens the input DataChannel, and sends pointer
-   movement, left-button down/up, wheel, and Shift down/up events.
-6. The `rdpInputEvents` health counter increases by six during the native smoke
-   test, proving those events reached the FreeRDP input API.
-7. A trusted browser loads the HTTPS page, reports `WebRTC: connected`, shows a
-   growing packet/decoded-frame count, and displays the real Windows desktop.
+5. The loopback WebSocket test exercises authenticated session control, media
+   delivery and input handling with synthetic media.
+6. In a live session, move the pointer, click, scroll, and type. Verify the
+   actions on the remote desktop.
+7. Load the HTTPS page in a browser with WebCodecs H.264 support. Check that
+   the Windows desktop updates and that sound plays after enabling audio.
 8. With an active browser peer, SIGTERM exits the process and releases the public
    listener; after restart the unchanged page reconnects and resumes decoding.
-9. Exactly one `remotelink` process exposes TCP 18080; its internal signaling
+9. Exactly one `remotelink` process exposes TCP 18080; its internal WebSocket
    backend on TCP 18081 is bound only to `127.0.0.1`.
 10. Two simultaneous clients report `sessions=2`; closing either client returns
     the count to one without interrupting the other stream.
 11. An unauthenticated WSS client increases `peers` temporarily and is removed
-    after the 10-second authentication deadline. A WebRTC negotiation that
-    does not connect within 20 seconds is removed with its RDP session.
+    after the 10-second authentication deadline.
 12. The browser reports `Windows 已连接` after FreeRDP succeeds. Selecting
     “切换主机” returns to the target list and reduces `sessions` to zero without
-    disconnecting the authenticated signaling peer.
+    disconnecting the authenticated WebSocket peer.
 13. The text-paste dialog sends bounded UTF-8 input as RDP Unicode key down/up
     events. Window blur, page hiding, and pointer cancellation release tracked
     keys and mouse buttons so modifiers cannot remain stuck remotely.
 14. Browser decoder metrics sampled over five seconds sustain at least 27 FPS
     at 1280x720/30 without a growing latency backlog.
-15. With one active session, two `/healthz` samples five seconds apart show
+15. With one active session, two authenticated `/api/admin/state` samples five seconds apart show
     `capturedFrames` and `encodedFrames` increasing by approximately 150,
     `sentBytes` increasing, and no continuously growing `droppedFrames` count.
 16. While one target is active, a second peer selecting the same host and
@@ -55,8 +54,7 @@ The LAN release is verified with the following gates:
     and clipboard match the saved values.
 23. Create a new Guacamole session and verify the shared visual/resource
     settings plus image-format preference, DPI, and resize behavior. Confirm
-    that the browser uses only the gateway HTTPS/WSS port and does not establish
-    a WebRTC UDP flow for this backend.
+    that both RDP backends use only the gateway HTTPS/WSS port.
 
 Do not put access tokens or RDP passwords into this file, command history,
 screenshots, source files, or test fixtures.

@@ -2,16 +2,16 @@
 
 #include "remotelink/frame_sink.hpp"
 #include "remotelink/h264_encoder.hpp"
-#include "remotelink/webrtc_server.hpp"
+#include "remotelink/websocket_server.hpp"
 
 #include <cstdint>
 #include <atomic>
 
 namespace remotelink {
 
-class WebRtcVideoSink final : public FrameSink {
+class WebSocketVideoSink final : public FrameSink {
 public:
-    WebRtcVideoSink(WebRtcServer& server, std::string peer_id, std::uint32_t width,
+    WebSocketVideoSink(WebSocketServer& server, std::string peer_id, std::uint32_t width,
                     std::uint32_t height, std::uint32_t fps,
                     std::uint32_t bitrate);
     void consume(const Frame& frame) override;
@@ -21,7 +21,7 @@ public:
     [[nodiscard]] std::uint64_t sent_bytes() const noexcept;
 
 private:
-    WebRtcServer& server_;
+    WebSocketServer& server_;
     std::string peer_id_;
     H264Encoder encoder_;
     std::atomic_uint64_t encoded_frames_ = 0;

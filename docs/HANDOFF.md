@@ -26,7 +26,7 @@ depend on Guacamole/guacd or a separate "guard" product.
 
 - Frontend: plain HTML, CSS, and JavaScript; do not introduce Vue, React, or a
   heavy frontend framework.
-- RDP: FreeRDP plus WebRTC H.264/Opus/data channels.
+- RDP: FreeRDP streaming H.264 video, PCM audio, and keyboard/pointer events over WSS.
 - VNC: noVNC Core only. Do not use the noVNC application UI. The server proxies
   one-time WSS tickets to RFB targets.
 - SSH: xterm.js plus libssh2, password/private-key authentication, explicit

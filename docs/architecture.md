@@ -4,26 +4,33 @@
 
 ```text
 Browser
-  |-- HTTPS UI/API and WebSocket signaling at /ws (TCP 18080)
-  |-- WebRTC H.264 video
-  `-- WebRTC data channel (keyboard, pointer, clipboard)
-                         |
-                         v
-                 remotelink
-  HTTP + /ws proxy -> loopback signaling -> peer/session manager
-                         |
-                         +-> peer A: FreeRDP -> frame queue -> H.264 -> WebRTC A
-                         `-> peer B: FreeRDP -> frame queue -> H.264 -> WebRTC B
+  |-- HTTPS UI/API (TCP 18080)
+  `-- WSS /ws on the same port
+         |  H.264 Annex B video -> WebCodecs
+         |  PCM audio -> Web Audio
+         |  Session control, cursor, and input -> JSON
+         v
+      remotelink -> loopback WebSocket server -> per-user FreeRDP session
 ```
 
-The LAN version uses ICE host candidates and does not require STUN or TURN.
-Inside Docker, libdatachannel otherwise advertises the container bridge address,
-which a browser on another machine cannot reach. Set
-`REMOTELINK_ICE_ADVERTISED_ADDRESS` to the gateway host address and publish the
-same UDP port range the process binds (`REMOTELINK_ICE_UDP_PORT_MIN` through
-`REMOTELINK_ICE_UDP_PORT_MAX`, 50000-50019 by default). Host candidates keep
-that port and use the advertised address. Public-internet connectivity without
-a directly reachable host address remains out of scope.
+The browser sends its token and selects an authorized target on the same
+WebSocket that carries media and input. A reverse proxy must forward WebSocket
+upgrades on `/ws`. All browser traffic uses the gateway HTTPS port.
+
+After `authenticate` and a successful `start`, the gateway sends a JSON
+`started` message. Each following binary WebSocket message carries one video
+access unit or one audio buffer. All multi-byte header fields use network byte
+order.
+
+| First byte | Remaining header | Payload |
+| --- | --- | --- |
+| `1` (video) | One byte for the key-frame flag, then an unsigned 64-bit timestamp in microseconds | One H.264 Annex B access unit. IDRs include the SPS and PPS needed to start decoding. |
+| `2` (audio) | One byte for channel count, then an unsigned 32-bit sample rate in Hz | Interleaved signed 16-bit little-endian PCM samples. |
+
+The browser sends keyboard, pointer and other RDP input as JSON text messages
+with `type: "input"` and the original input object in `event`. After a decoder
+reset it can request an IDR with `{"type":"key-frame"}`. When a slow socket
+forces the gateway to drop an encoded frame, it resumes video at an IDR.
 
 ## Latency policy
 
@@ -46,10 +53,10 @@ avoided.
 
 ## Isolation
 
-Each authenticated signaling peer owns at most one RDP/capture/encoder/input
+Each authenticated WebSocket peer owns at most one RDP/capture/encoder/input
 session. A `stop` message destroys only that session while keeping the
-authenticated signaling connection available for another target selection.
-Closing signaling also removes only the matching session.
+authenticated WebSocket connection available for another target selection.
+Closing the WebSocket releases the matching session.
 
 The session manager reserves a case-insensitive `(host, username)` identity
 before starting any worker threads. A second peer requesting the same identity
@@ -58,9 +65,9 @@ usernames remain independent. Releasing or failing session construction also
 releases the reservation.
 
 FreeRDP emits `connecting`, `connected`, `retrying`, and `stopped` state updates
-through the owning peer's signaling socket. These updates contain no target
+through the owning peer's WebSocket. These updates contain no target
 credentials or server diagnostics; they let the browser distinguish an RDP
-failure from a WebRTC/media failure.
+failure from a WebSocket or decoder failure.
 
 The product is one deployable service, but this does not require every RDP
 session to share one media or input path. A later hardening milestone may run
@@ -74,4 +81,4 @@ single executable and external API.
 - Credentials never reach browser JavaScript and must not be logged.
 - Only HTTPS is exposed; RDP and internal control channels remain private.
 - The gateway access token is validated before the target list is disclosed or
-  WebRTC negotiation begins.
+  streaming begins.

@@ -2,6 +2,7 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <netdb.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -540,11 +541,9 @@ void proxy_websocket(int client, SSL* tls, std::string request) {
         write_client(client, tls, unavailable, sizeof(unavailable) - 1);
         if (backend >= 0) ::close(backend);
     } else {
-        const auto first_space = request.find(' ');
-        const auto second_space = first_space == std::string::npos
-            ? std::string::npos : request.find(' ', first_space + 1);
-        if (first_space != std::string::npos && second_space != std::string::npos)
-            request.replace(first_space + 1, second_space - first_space - 1, "/signal");
+        const int no_delay = 1;
+        ::setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &no_delay, sizeof(no_delay));
+        ::setsockopt(backend, IPPROTO_TCP, TCP_NODELAY, &no_delay, sizeof(no_delay));
 
         if (write_socket(backend, request.data(), request.size())) {
             std::array<char, 16 * 1024> relay {};
@@ -870,7 +869,8 @@ void HttpServer::run() {
             (resource_path == "/guacamole/session" || resource_path == "/guacamole-session.html");
         const bool icon_request = parsed.method == "GET" && resource_path == "/remotelink-icon.png";
         const bool favicon_request = parsed.method == "GET" && resource_path == "/favicon.ico";
-        const bool i18n_request = parsed.method == "GET" && resource_path == "/i18n.js";
+        const bool script_request = parsed.method == "GET" &&
+            (resource_path == "/i18n.js" || resource_path == "/rdp-media.js");
         const bool novnc_request = parsed.method == "GET" &&
             resource_path.starts_with("/vendor/novnc/") &&
             resource_path.find("..") == std::string::npos;
@@ -905,14 +905,14 @@ void HttpServer::run() {
         else if (root_request || admin_request || session_request || settings_request ||
                  vnc_request || vnc_session_request || vnc_admin_request || vnc_permissions_request ||
                  users_request || ssh_request || ssh_session_request || telnet_request || telnet_session_request || icon_request || favicon_request ||
-                 guacamole_session_request || i18n_request || novnc_request || xterm_request ||
+                 guacamole_session_request || script_request || novnc_request || xterm_request ||
                  guacamole_asset_request) {
             const char* configured_web_root = std::getenv("REMOTELINK_WEB_ROOT");
             const std::string web_root = configured_web_root && *configured_web_root
                 ? configured_web_root : REMOTELINK_WEB_ROOT;
             std::string page = favicon_request ? "/favicon.ico" :
                                      icon_request ? "/remotelink-icon.png" :
-                                     i18n_request ? "/i18n.js" :
+                                     script_request ? resource_path :
                                      admin_request ? "/admin.html" :
                                      session_request ? "/index.html" :
                                      settings_request ? "/settings.html" : "/connect.html";
@@ -938,7 +938,7 @@ void HttpServer::run() {
             content_type = favicon_request ? "image/x-icon" :
                            icon_request ? "image/png" :
                            xterm_request && resource_path.ends_with(".css") ? "text/css; charset=utf-8" :
-                           (i18n_request || novnc_request || xterm_request || guacamole_asset_request) ? "application/javascript; charset=utf-8" :
+                           (script_request || novnc_request || xterm_request || guacamole_asset_request) ? "application/javascript; charset=utf-8" :
                            "text/html; charset=utf-8";
             if (content_type != "image/png" && content_type != "image/x-icon")
                 replace_all(body, "__REMOTELINK_VERSION__", REMOTELINK_VERSION);
@@ -953,7 +953,7 @@ void HttpServer::run() {
             body = "Not found\n";
         }
 
-        const bool static_asset = icon_request || favicon_request || i18n_request || novnc_request || xterm_request || guacamole_asset_request;
+        const bool static_asset = icon_request || favicon_request || script_request || novnc_request || xterm_request || guacamole_asset_request;
         const bool html_document = root_request || admin_request || session_request || settings_request ||
             vnc_request || vnc_session_request || vnc_admin_request || vnc_permissions_request ||
             users_request || ssh_request || ssh_session_request || guacamole_session_request;

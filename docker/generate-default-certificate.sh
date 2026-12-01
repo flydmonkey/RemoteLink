@@ -8,9 +8,9 @@ marker="${tls_dir}/.generated"
 mkdir -p "${tls_dir}"
 
 san="DNS:localhost,IP:127.0.0.1"
-advertised="${REMOTELINK_ICE_ADVERTISED_ADDRESS:-}"
-if [[ "${advertised}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "${advertised}" == *:* ]]; then
-  san="${san},IP:${advertised}"
+cert_ip="${REMOTELINK_TLS_CERT_IP:-${REMOTELINK_ICE_ADVERTISED_ADDRESS:-}}"
+if [[ "${cert_ip}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "${cert_ip}" == *:* ]]; then
+  san="${san},IP:${cert_ip}"
 fi
 
 if [[ -s "${certificate}" && -s "${private_key}" && ! -f "${marker}" ]]; then

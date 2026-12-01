@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('session starts with a black localized loading screen', async ({ page }) => {
+  await page.routeWebSocket('**/ws', () => {});
   await page.addInitScript(() => {
     localStorage.setItem('remotelink-language', 'en');
     sessionStorage.setItem('remotelink-session', JSON.stringify({target:'test',accessToken:'test'}));

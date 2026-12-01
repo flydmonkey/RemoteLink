@@ -31,7 +31,7 @@ sudo install -o root -g root -m 0644 "${project_root}/build/libremotelink_core.s
 sudo install -o root -g root -m 0644 "${project_root}/build/libremotelink_streaming.so" /opt/remotelink/lib/
 sudo install -o root -g root -m 0644 "${project_root}/build/third_party/libdatachannel/libdatachannel.so.0.24" /opt/remotelink/lib/
 sudo ln -sfn libdatachannel.so.0.24 /opt/remotelink/lib/libdatachannel.so.0
-sudo install -o root -g root -m 0644 "${project_root}/web/index.html" /opt/remotelink/web/index.html
+sudo cp -r --no-preserve=ownership "${project_root}/web/." /opt/remotelink/web/
 sudo install -o root -g remotelink -m 0640 "${project_root}/config/targets.systemd.local.json" /etc/remotelink/targets.json
 sudo install -o root -g remotelink -m 0644 "${certificate}" /etc/remotelink/tls/fullchain.pem
 sudo install -o root -g remotelink -m 0640 "${private_key}" /etc/remotelink/tls/privkey.pem
