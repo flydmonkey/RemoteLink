@@ -8,10 +8,10 @@ The gateway runs as a single Linux service. Users only need a modern browser—n
 
 ## Quick start with Docker
 
-From this checkout, build the image with WSS media support and start the HTTPS gateway.
+Pull the WSS-enabled image from Docker Hub and start the HTTPS gateway.
 
 ```bash
-docker build -t remotelink:wss .
+docker pull flydmonkey/remotelink:0.3.25
 docker volume create remotelink-state
 docker run -d \
   --name remotelink \
@@ -22,7 +22,7 @@ docker run -d \
   -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
   -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
   -v remotelink-state:/var/lib/remotelink \
-  remotelink:wss
+  flydmonkey/remotelink:0.3.25
 ```
 
 TCP `18080` serves the UI and API over HTTPS and carries remote video, audio and input over WSS. The FreeRDP page needs a browser with WebCodecs H.264 decoding in a secure context. Trust the gateway certificate before connecting. The default image certificate covers `localhost` and `127.0.0.1`.
@@ -42,7 +42,7 @@ To use Docker Compose from this repository:
 
 ```bash
 export REMOTELINK_ADMIN_PASSWORD='replace-with-a-strong-password'
-docker compose up -d --build
+REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
 ```
 
 The official RemoteLink image includes guacd 1.3.0. Its entrypoint starts `remotelink` and `guacd` as separate supervised processes and terminates the container if either process fails, allowing the Docker restart policy to recover both. guacd listens only on `127.0.0.1:4822` inside the container and publishes no host port, so both the single-container `docker run` command and Compose support the Guacamole backend. Printing is available, but blank PDFs are a known limitation of this legacy backend on some Windows applications.
@@ -52,7 +52,7 @@ Browsers on other machines can connect to the Docker host over HTTPS. To include
 To upgrade the container while preserving its data:
 
 ```bash
-docker build -t remotelink:wss .
+docker pull flydmonkey/remotelink:0.3.25
 docker rm -f remotelink
 # Run the docker command above again with the same remotelink-state volume.
 ```

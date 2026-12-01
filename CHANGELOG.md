@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.25
+
+- FreeRDP sessions carry H.264 video, PCM audio, and keyboard and pointer input over the gateway's authenticated WebSocket. Only the HTTPS port is required for browser connections.
+- Browser playback uses WebCodecs H.264 decoding in a secure context. The player requests a new key frame after reconnecting or dropping dependent frames.
+- Docker deployments can use `REMOTELINK_TLS_CERT_IP` to include the host IP in the generated certificate.
+
 ## 0.3.24
 
 - Fix an occasional gateway crash when several RDP sessions connect at the same time; the shared FreeRDP channel provider could point back at itself and recurse until the stack overflowed.

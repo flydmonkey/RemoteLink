@@ -8,10 +8,10 @@ RemoteLink 是一款可自行部署、通过浏览器使用的 RDP、VNC、SSH�
 
 ## Docker 快速开始
 
-在本仓库目录中构建包含 WSS 音视频传输的镜像，再启动 HTTPS 网关。
+从 Docker Hub 拉取支持 WSS 音视频传输的镜像，再启动 HTTPS 网关。
 
 ```bash
-docker build -t remotelink:wss .
+docker pull flydmonkey/remotelink:0.3.25
 docker volume create remotelink-state
 docker run -d \
   --name remotelink \
@@ -22,7 +22,7 @@ docker run -d \
   -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
   -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
   -v remotelink-state:/var/lib/remotelink \
-  remotelink:wss
+  flydmonkey/remotelink:0.3.25
 ```
 
 TCP `18080` 为页面和 API 提供 HTTPS，也通过 WSS 传输远程画面、声音和键鼠输入。FreeRDP 页面需要浏览器在安全上下文中支持 WebCodecs H.264 解码。首次使用时，请信任网关证书。镜像默认生成的证书包含 `localhost` 和 `127.0.0.1`。
@@ -41,7 +41,7 @@ RDP、VNC 或 SSH 连接，再通过“用户管理”分配连接权限。
 
 ```bash
 export REMOTELINK_ADMIN_PASSWORD='请替换为安全密码'
-docker compose up -d --build
+REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
 ```
 
 官方 RemoteLink 镜像已经包含 guacd 1.3.0。容器入口会分别启动 `remotelink` 和 `guacd` 两个进程，并在任一进程异常退出时结束容器，由 Docker 的重启策略统一恢复。guacd 仅监听容器内的 `127.0.0.1:4822`，不会发布宿主机端口；因此单容器 `docker run` 和 Compose 都能直接使用 Guacamole 后端。打印功能仍然保留，但旧后端在部分 Windows 应用中生成空白 PDF 是已知限制。
@@ -51,7 +51,7 @@ docker compose up -d --build
 升级镜像时保留原有数据：
 
 ```bash
-docker build -t remotelink:wss .
+docker pull flydmonkey/remotelink:0.3.25
 docker rm -f remotelink
 # 使用上方 docker run 命令重新创建容器，并继续挂载同一 remotelink-state 卷。
 ```

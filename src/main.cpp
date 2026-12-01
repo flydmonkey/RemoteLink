@@ -555,7 +555,7 @@ int main() {
     std::signal(SIGINT, request_stop);
     std::signal(SIGTERM, request_stop);
 
-    std::cout << "RemoteLink 0.1.0\n";
+    std::cout << "RemoteLink " << REMOTELINK_VERSION << '\n';
 
 #ifdef REMOTELINK_ENABLE_STREAMING
     std::signal(SIGPIPE, SIG_IGN);  // TLS clients may disconnect while a frame is being written.

@@ -23,11 +23,11 @@ install -D -m 0755 "${build_dir}/libremotelink_streaming.so" "${package_root}/li
 if [[ -f "${build_dir}/libremotelink_core.so" ]]; then
   install -m 0755 "${build_dir}/libremotelink_core.so" "${package_root}/lib/libremotelink_core.so"
 fi
-shopt -s nullglob
-mapfile -t datachannel_libraries < <(find "${build_dir}" -name 'libdatachannel.so*' -print)
-(( ${#datachannel_libraries[@]} > 0 )) || { echo "libdatachannel was not built" >&2; exit 1; }
-cp -a "${datachannel_libraries[@]}" "${package_root}/lib/"
-shopt -u nullglob
+for library in libdatachannel libvncclient libvncserver; do
+  mapfile -t files < <(find "${build_dir}" -name "${library}.so*" -print)
+  (( ${#files[@]} > 0 )) || { echo "${library} was not built" >&2; exit 1; }
+  cp -a "${files[@]}" "${package_root}/lib/"
+done
 cp -a "${project_root}/web" "${package_root}/web"
 find "${package_root}/web" -type f -name '*.html' -exec \
   sed -i "s/__REMOTELINK_VERSION__/${version}/g" {} +

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(remotelink VERSION 0.3.24 LANGUAGES C CXX)
+project(remotelink VERSION 0.3.25 LANGUAGES C CXX)
 
 option(REMOTELINK_BUILD_TESTS "Build unit tests" ON)
 option(REMOTELINK_ENABLE_STREAMING "Build H.264 over WebSocket streaming support" ON)
@@ -102,6 +102,7 @@ if(REMOTELINK_ENABLE_STREAMING)
 endif()
 
 add_executable(remotelink src/main.cpp)
+target_compile_definitions(remotelink PRIVATE REMOTELINK_VERSION="${PROJECT_VERSION}")
 target_link_libraries(remotelink PRIVATE remotelink_core)
 if(REMOTELINK_ENABLE_STREAMING)
     target_link_libraries(remotelink PRIVATE remotelink_streaming OpenSSL::Crypto)

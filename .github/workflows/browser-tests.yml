@@ -25,4 +25,14 @@ jobs:
       - run: npm ci
       - run: bash ./scripts/copy-novnc-core.sh
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:browser
+      - name: Run browser tests with a stereo audio output
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          export PULSE_RUNTIME_PATH="$(mktemp -d)"
+          export PULSE_SERVER="unix:${PULSE_RUNTIME_PATH}/native"
+          pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
+            --load=module-native-protocol-unix \
+            --load="module-null-sink sink_name=remotelink_test channels=2 rate=48000"
+          trap 'pulseaudio --kill' EXIT
+          pactl set-default-sink remotelink_test
+          npm run test:browser
