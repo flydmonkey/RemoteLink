@@ -1,6 +1,6 @@
 {
   "name": "remotelink-browser-tests",
-  "version": "0.3.25",
+  "version": "0.3.26",
   "private": true,
   "scripts": {
     "test:browser": "playwright test",

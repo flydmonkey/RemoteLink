@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(remotelink VERSION 0.3.25 LANGUAGES C CXX)
+project(remotelink VERSION 0.3.26 LANGUAGES C CXX)
 
 option(REMOTELINK_BUILD_TESTS "Build unit tests" ON)
 option(REMOTELINK_ENABLE_STREAMING "Build H.264 over WebSocket streaming support" ON)

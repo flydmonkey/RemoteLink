@@ -1,6 +1,6 @@
 # RemoteLink project handoff
 
-Last updated: 2026-12-02
+Last updated: 2026-12-15
 
 This document is the starting point for the next maintainer. Read it together
 with the English and Chinese README files, `CHANGELOG.md`, and
@@ -11,10 +11,10 @@ with the English and Chinese README files, `CHANGELOG.md`, and
 - Repository: `git@github.com:flydmonkey/RemoteLink.git`
 - Local checkout: `C:\Users\Administrator\Projects\apache\remote-gateway`
 - Main branch: `main`
-- Current source version: `0.3.25`.
-- Latest published tag before this release: `v0.3.24` at `fa14426`.
-- `0.3.25` streams FreeRDP video, audio, and input over the authenticated WebSocket on the gateway HTTPS port.
-- Do not move or overwrite published tags. Create `v0.3.25` only after the
+- Current source version: `0.3.26`.
+- Latest published tag before this release: `v0.3.25` at `5eef469`.
+- `0.3.26` uses FreeRDP for all RDP sessions and migrates existing Guacamole connections automatically.
+- Do not move or overwrite published tags. Create `v0.3.26` only after the
   release-preparation commit is green on `main`.
 
 ## Product scope
@@ -230,9 +230,9 @@ Do not reuse or force-update a published tag.
 
 ## Immediate follow-up
 
-1. Push the `0.3.25` release-preparation commit to `main` and require the Linux
+1. Push the `0.3.26` release-preparation commit to `main` and require the Linux
    Browser compatibility and Docker image workflows to pass.
-2. Create and push the annotated `v0.3.25` tag only after `main` is green, then
+2. Create and push the annotated `v0.3.26` tag only after `main` is green, then
    confirm the Docker and Linux package workflows and the AMD64/ARM64 manifest.
 3. Docker Hub token rotation still has to be confirmed by the operator. The
    repository does not record whether the token shown during setup was

@@ -11,7 +11,7 @@ RemoteLink 是一款可自行部署、通过浏览器使用的 RDP、VNC、SSH�
 从 Docker Hub 拉取支持 WSS 音视频传输的镜像，再启动 HTTPS 网关。
 
 ```bash
-docker pull flydmonkey/remotelink:0.3.25
+docker pull flydmonkey/remotelink:0.3.26
 docker volume create remotelink-state
 docker run -d \
   --name remotelink \
@@ -22,7 +22,7 @@ docker run -d \
   -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
   -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
   -v remotelink-state:/var/lib/remotelink \
-  flydmonkey/remotelink:0.3.25
+  flydmonkey/remotelink:0.3.26
 ```
 
 TCP `18080` 为页面和 API 提供 HTTPS，也通过 WSS 传输远程画面、声音和键鼠输入。FreeRDP 页面需要浏览器在安全上下文中支持 WebCodecs H.264 解码。首次使用时，请信任网关证书。镜像默认生成的证书包含 `localhost` 和 `127.0.0.1`。
@@ -41,7 +41,7 @@ RDP、VNC 或 SSH 连接，再通过“用户管理”分配连接权限。
 
 ```bash
 export REMOTELINK_ADMIN_PASSWORD='请替换为安全密码'
-REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
+REMOTELINK_VERSION=0.3.26 docker compose up -d --pull always --no-build
 ```
 
 其他机器上的浏览器可通过 Docker 宿主机的 HTTPS 地址连接。使用自动生成的证书并通过 IP 访问时，在容器环境中设置 `REMOTELINK_TLS_CERT_IP=192.0.2.10`（换成实际宿主机 IP）。Compose 也支持该变量。
@@ -49,7 +49,7 @@ REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
 升级镜像时保留原有数据：
 
 ```bash
-docker pull flydmonkey/remotelink:0.3.25
+docker pull flydmonkey/remotelink:0.3.26
 docker rm -f remotelink
 # 使用上方 docker run 命令重新创建容器，并继续挂载同一 remotelink-state 卷。
 ```

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.26
+
+- Use FreeRDP for all RDP sessions. Existing Guacamole connections keep their IDs, credentials, and permissions when loaded.
+- Remove guacd from the Docker image and retire the managed proxy service on Linux upgrades.
+- Restore the authenticated RDP target list on the connection page.
+
 ## 0.3.25
 
 - FreeRDP sessions carry H.264 video, PCM audio, and keyboard and pointer input over the gateway's authenticated WebSocket. Only the HTTPS port is required for browser connections.

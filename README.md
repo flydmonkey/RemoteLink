@@ -11,7 +11,7 @@ The gateway runs as a single Linux service. Users only need a modern browser—n
 Pull the WSS-enabled image from Docker Hub and start the HTTPS gateway.
 
 ```bash
-docker pull flydmonkey/remotelink:0.3.25
+docker pull flydmonkey/remotelink:0.3.26
 docker volume create remotelink-state
 docker run -d \
   --name remotelink \
@@ -22,7 +22,7 @@ docker run -d \
   -e REMOTELINK_TLS_CERTIFICATE=/etc/remotelink/tls/fullchain.pem \
   -e REMOTELINK_TLS_PRIVATE_KEY=/etc/remotelink/tls/privkey.pem \
   -v remotelink-state:/var/lib/remotelink \
-  flydmonkey/remotelink:0.3.25
+  flydmonkey/remotelink:0.3.26
 ```
 
 TCP `18080` serves the UI and API over HTTPS and carries remote video, audio and input over WSS. The FreeRDP page needs a browser with WebCodecs H.264 decoding in a secure context. Trust the gateway certificate before connecting. The default image certificate covers `localhost` and `127.0.0.1`.
@@ -42,7 +42,7 @@ To use Docker Compose from this repository:
 
 ```bash
 export REMOTELINK_ADMIN_PASSWORD='replace-with-a-strong-password'
-REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
+REMOTELINK_VERSION=0.3.26 docker compose up -d --pull always --no-build
 ```
 
 Browsers on other machines can connect to the Docker host over HTTPS. To include the host IP in the generated certificate, set `REMOTELINK_TLS_CERT_IP=192.0.2.10` in the container environment, substituting the actual host IP. Compose accepts the same variable.
@@ -50,7 +50,7 @@ Browsers on other machines can connect to the Docker host over HTTPS. To include
 To upgrade the container while preserving its data:
 
 ```bash
-docker pull flydmonkey/remotelink:0.3.25
+docker pull flydmonkey/remotelink:0.3.26
 docker rm -f remotelink
 # Run the docker command above again with the same remotelink-state volume.
 ```
