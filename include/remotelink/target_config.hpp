@@ -3,9 +3,15 @@
 #include "remotelink/rdp_frame_source.hpp"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace remotelink {
+
+// Existing registries may name the retired backend. Load those targets as FreeRDP.
+inline bool valid_stored_rdp_backend(std::string_view backend) {
+    return backend == "freerdp" || backend == "guacamole";
+}
 
 struct TargetConfig {
     std::string id;
@@ -16,9 +22,6 @@ struct TargetConfig {
     bool allow_audio = true;
     bool allow_printing = true;
     bool allow_files = true;
-    std::string guacamole_image_format = "webp";
-    std::string guacamole_resize_method = "display-update";
-    std::uint32_t guacamole_dpi = 96;
     RdpConnectionOptions rdp;
 };
 

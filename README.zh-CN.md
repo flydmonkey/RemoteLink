@@ -2,7 +2,7 @@
 
 简体中文 | [English](README.md)
 
-RemoteLink 是一款可自行部署、通过浏览器使用的 RDP、VNC、SSH、Telnet 和 Raw TCP 远程连接工具。RDP 支持 FreeRDP 的 WSS 音视频传输和 Guacamole 后端，VNC 使用 noVNC Core 和服务端 WSS-to-RFB 代理，SSH 使用 xterm.js 和服务端 libssh2 代理，Telnet 与 Raw TCP 共用 xterm.js 和服务端终端代理。浏览器不会接收设备密码、私钥或证书。
+RemoteLink 是一款可自行部署、通过浏览器使用的 RDP、VNC、SSH、Telnet 和 Raw TCP 远程连接工具。RDP 使用 FreeRDP，通过 WSS 传输音视频与键鼠输入，VNC 使用 noVNC Core 和服务端 WSS-to-RFB 代理，SSH 使用 xterm.js 和服务端 libssh2 代理，Telnet 与 Raw TCP 共用 xterm.js 和服务端终端代理。浏览器不会接收设备密码、私钥或证书。
 
 网关以单个 Linux 服务运行。用户只需要现代浏览器，不需要浏览器扩展或桌面客户端。
 
@@ -44,8 +44,6 @@ export REMOTELINK_ADMIN_PASSWORD='请替换为安全密码'
 REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
 ```
 
-官方 RemoteLink 镜像已经包含 guacd 1.3.0。容器入口会分别启动 `remotelink` 和 `guacd` 两个进程，并在任一进程异常退出时结束容器，由 Docker 的重启策略统一恢复。guacd 仅监听容器内的 `127.0.0.1:4822`，不会发布宿主机端口；因此单容器 `docker run` 和 Compose 都能直接使用 Guacamole 后端。打印功能仍然保留，但旧后端在部分 Windows 应用中生成空白 PDF 是已知限制。
-
 其他机器上的浏览器可通过 Docker 宿主机的 HTTPS 地址连接。使用自动生成的证书并通过 IP 访问时，在容器环境中设置 `REMOTELINK_TLS_CERT_IP=192.0.2.10`（换成实际宿主机 IP）。Compose 也支持该变量。
 
 升级镜像时保留原有数据：
@@ -75,7 +73,7 @@ docker rm -f remotelink
 - 普通用户不能访问管理员状态和断开操作
 - 支持简体中文、繁体中文、英语、日语和韩语
 - 默认跟随系统语言，也可手动选择并持久保存
-- 在主页面“连接设置”中配置分辨率、视觉效果、FreeRDP 码率/帧率、Guacamole 图像格式/DPI，以及声音、打印、文件和剪贴板
+- 在主页面“连接设置”中配置分辨率、视觉效果、H.264 码率和帧率，以及声音、打印、文件和剪贴板
 - HTTPS/WSS、systemd 加密凭据和用户数据隔离
 - 适配桌面与移动浏览器
 - 自动对 HTML、JavaScript、CSS、JSON 等文本响应启用 gzip 压缩
@@ -90,7 +88,7 @@ docker rm -f remotelink
 
 ## 架构
 
-VNC 使用独立链路，不依赖 Guacamole 或 guacd：
+VNC 使用独立链路。
 
 ```text
 RemoteLink VNC 页面（noVNC Core，不含 noVNC UI）
@@ -121,23 +119,19 @@ SSH 同样使用 30 秒有效的一次性 WSS 票据。密码、私钥和私钥�
 ```text
 浏览器（纯 HTML/CSS/JavaScript）
   ├─ RDP：WSS H.264/PCM/键鼠输入            ── RemoteLink ── FreeRDP ── Windows
-  ├─ RDP：HTTPS/WSS Guacamole 协议 ────────── RemoteLink ── 本机 guacd ── Windows
   ├─ VNC：一次性票据 WSS ───────────────────── RemoteLink ── TCP/RFB ─── VNC 服务
   └─ SSH：一次性票据 WSS + xterm.js ────────── RemoteLink ── libssh2 ─── SSH 服务
 ```
 
 每个浏览器连接拥有独立的 RDP、画面捕获、编码器、声音和输入生命周期。不同用户之间不会广播画面或输入。
 
-### RDP 后端与网络要求
+### RDP 与网络要求
 
-管理员可为每条 RDP 连接选择后端：
+所有 RDP 连接均使用 FreeRDP。RemoteLink 使用 OpenH264 编码桌面画面，经 WSS 发送给浏览器的 WebCodecs 解码器。同一条连接还传送 PCM 音频和键鼠输入。浏览器只需访问网关的 HTTPS/WSS 端口（TCP `18080`）。
 
-- **FreeRDP** 使用 OpenH264 编码桌面，经 WSS 发送给浏览器的 WebCodecs 解码器。同一个连接还传送 PCM 音频及键鼠事件。
-- **Guacamole**：适合旧版 Windows 或 FreeRDP 图形兼容性不佳的主机。浏览器只连接 RemoteLink 已有的 HTTPS/WSS `18080`，RemoteLink 再通过本机回环地址连接受管理的独立 `guacd` 进程（官方容器镜像内置该进程，裸机部署使用独立 systemd 服务）。**无需为 Guacamole 开放 UDP 端口，也无需为 guacd 单独申请、安装或配置 TLS 证书。** 浏览器访问 RemoteLink 本身时仍需使用并信任网关的 HTTPS 证书。
+主页面的“连接设置”保存在浏览器中。分辨率、视觉效果、H.264 码率、最大帧率、声音、打印、文件和剪贴板设置在重新连接后生效。
 
-不要把 `guacd` 端口暴露到局域网或互联网。它是 RemoteLink 的本机内部组件，安装/部署脚本会创建并管理 `remotelink-guacd.service`。
-
-主页面的“连接设置”按用户保存在浏览器中，并在下一次新建会话时生效。共有设置包括分辨率、背景、字体平滑、窗口拖动、动画、桌面组合、声音、打印、文件和剪贴板；FreeRDP 另有 H.264 码率和最大帧率，Guacamole 另有图像格式、DPI 和窗口调整方式。修改设置后需要断开并重新连接，现有会话不会动态改变。
+从支持 Guacamole 的旧版本升级前，请备份状态目录或数据卷。已有 RDP 连接会自动改用 FreeRDP，连接 ID 和权限保持不变。网关会忽略旧版图像格式、DPI 和窗口调整设置。Linux 安装和部署脚本会停用并移除旧版 RemoteLink 代理服务。Docker 用户请从当前源码重新构建镜像，使用原数据卷重建容器。
 
 ## 环境要求
 
@@ -215,8 +209,6 @@ bash ./scripts/build-docker.sh
 REMOTELINK_IMAGE=remotelink REMOTELINK_ADMIN_PASSWORD='请修改为安全密码' docker compose up -d
 ```
 
-Guacamole 使用内部 guacd 端口。裸机部署由独立的 `remotelink-guacd.service` 管理 guacd。
-
 服务发布 TCP `18080`。Compose 使用 `remotelink-state` 卷持久化用户、连接、凭据和审计数据。
 默认证书位于 `/etc/remotelink/tls/fullchain.pem` 与 `/etc/remotelink/tls/privkey.pem`。
 如需指定镜像仓库、版本并通过 Buildx 推送：
@@ -245,8 +237,8 @@ Linux x86_64 压缩包及 SHA-256 校验文件。推送 `v0.3.0` 这类版本标
 重新验证，同时对带版本号的静态资源启用一年不可变缓存，升级后不会继续使用旧前端文件。
 
 在全新的 Ubuntu/Debian 主机上，可从仓库目录运行交互式一键安装脚本。脚本会安装
-编译依赖与 Podman、编译并测试 RemoteLink、创建加密凭据和自签名 TLS 证书，并启动
-`remotelink.service` 和独立的 `remotelink-guacd.service`。再次运行时会更新程序文件，
+编译依赖、编译并测试 RemoteLink、创建加密凭据和自签名 TLS 证书，并启动
+`remotelink.service`。再次运行时会更新程序文件，
 同时保留已有配置、凭据和用户数据。
 
 ```bash

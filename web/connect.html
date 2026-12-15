@@ -1138,7 +1138,6 @@
             JSON.stringify({
               target: selected?.id || "",
               host,
-              backend: selected?.backend || "freerdp",
               accessToken,
               startedAt: Date.now(),
               ...settings,
@@ -1148,8 +1147,7 @@
             socket.onclose = null;
             socket.close();
           }
-          location.href = selected?.backend === "guacamole"
-            ? "/guacamole/session" : "/session";
+          location.href = "/session";
         });
       accessToken = sessionStorage.getItem("remotelink-access-token") || "";
       const returnedError = sessionStorage.getItem("remotelink-error");

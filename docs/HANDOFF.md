@@ -19,8 +19,7 @@ with the English and Chinese README files, `CHANGELOG.md`, and
 
 ## Product scope
 
-RemoteLink is an independent browser-based remote access gateway. It does not
-depend on Guacamole/guacd or a separate "guard" product.
+RemoteLink is an independent browser-based remote access gateway. It uses FreeRDP for RDP sessions.
 
 - Frontend: plain HTML, CSS, and JavaScript; do not introduce Vue, React, or a
   heavy frontend framework.

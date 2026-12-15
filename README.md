@@ -45,8 +45,6 @@ export REMOTELINK_ADMIN_PASSWORD='replace-with-a-strong-password'
 REMOTELINK_VERSION=0.3.25 docker compose up -d --pull always --no-build
 ```
 
-The official RemoteLink image includes guacd 1.3.0. Its entrypoint starts `remotelink` and `guacd` as separate supervised processes and terminates the container if either process fails, allowing the Docker restart policy to recover both. guacd listens only on `127.0.0.1:4822` inside the container and publishes no host port, so both the single-container `docker run` command and Compose support the Guacamole backend. Printing is available, but blank PDFs are a known limitation of this legacy backend on some Windows applications.
-
 Browsers on other machines can connect to the Docker host over HTTPS. To include the host IP in the generated certificate, set `REMOTELINK_TLS_CERT_IP=192.0.2.10` in the container environment, substituting the actual host IP. Compose accepts the same variable.
 
 To upgrade the container while preserving its data:
@@ -76,7 +74,7 @@ From `0.3.6`, the image serves HTTPS by default. Releases through `0.3.4` set `R
 - Standard users cannot access administrator status or disconnect operations
 - English, Simplified Chinese, Traditional Chinese, Japanese, and Korean interfaces
 - System-language detection with a persistent manual override
-- Connection settings for resolution, visual effects, FreeRDP bitrate/frame rate, Guacamole image format/DPI, audio, printing, files, and clipboard
+- Connection settings for resolution, visual effects, H.264 bitrate and frame rate, audio, printing, files, and clipboard
 - HTTPS/WSS, encrypted systemd credentials, and isolated per-user storage
 - Responsive desktop and mobile browser interface
 - Automatic gzip compression for HTML, JavaScript, CSS, JSON, and other text responses
@@ -93,23 +91,19 @@ From `0.3.6`, the image serves HTTPS by default. Releases through `0.3.4` set `R
 ```text
 Browser (plain HTML/CSS/JavaScript)
   ├─ RDP: WSS H.264/PCM/input                    ── RemoteLink ── FreeRDP ── Windows
-  ├─ RDP: HTTPS/WSS Guacamole protocol ──────────── RemoteLink ── local guacd ── Windows
   ├─ VNC: one-time-ticket WSS ───────────────────── RemoteLink ── TCP/RFB ─── VNC server
   └─ SSH: one-time-ticket WSS + xterm.js ────────── RemoteLink ── libssh2 ─── SSH server
 ```
 
 The VNC client uses only noVNC Core; RemoteLink supplies its own connection and session interface. VNC and SSH credentials remain on the server, and browsers receive only short-lived, single-use session tickets. Each RDP browser connection owns an isolated capture, encoder, audio, and input lifecycle; video and input are never broadcast between users.
 
-### RDP backends and network requirements
+### RDP and network requirements
 
-Administrators can select the backend for each RDP connection:
+All RDP connections use FreeRDP. RemoteLink encodes the desktop with OpenH264 and streams it to the browser’s WebCodecs decoder over WSS. The same connection carries PCM audio and keyboard and pointer input. Browsers only need access to the gateway’s HTTPS/WSS port (TCP `18080`).
 
-- **FreeRDP** encodes the desktop with OpenH264 and streams it over WSS to the browser’s WebCodecs decoder. The same connection carries PCM audio and keyboard and pointer input.
-- **Guacamole** is intended for older Windows hosts or systems with FreeRDP graphics compatibility issues. The browser uses only RemoteLink's existing HTTPS/WSS endpoint on `18080`; RemoteLink connects to a supervised `guacd` process over loopback (bundled in the official container image and managed by a separate systemd service on bare metal). **Guacamole requires no exposed UDP ports and guacd requires no separate TLS certificate.** The browser still needs to use and trust the HTTPS certificate of the RemoteLink gateway itself.
+**Connection settings** are saved in the browser. Reconnect to apply changes to resolution, visual effects, H.264 bitrate, maximum frame rate, audio, printing, files, or clipboard access.
 
-Do not expose the guacd port to the LAN or Internet. It is an internal loopback component managed by `remotelink-guacd.service` through the installation/deployment scripts.
-
-The main page's **Connection settings** are stored per browser and take effect on the next new session. Shared settings cover resolution, wallpaper, font smoothing, full-window drag, animations, desktop composition, audio, printing, files, and clipboard. FreeRDP additionally exposes H.264 bitrate and maximum frame rate; Guacamole exposes image format, DPI, and resize behavior. Existing sessions are not changed dynamically and must be reconnected.
+When upgrading from a version with Guacamole, back up the state directory or volume first. Existing RDP connections automatically use FreeRDP and retain their IDs and permissions. The gateway ignores legacy image format, DPI, and resize settings. The Linux install and deployment scripts retire the old RemoteLink proxy service. For Docker, rebuild from this checkout and recreate the container with the same state volume.
 
 ## Requirements
 
@@ -189,8 +183,6 @@ bash ./scripts/build-docker.sh
 REMOTELINK_IMAGE=remotelink REMOTELINK_ADMIN_PASSWORD='change-this-password' docker compose up -d
 ```
 
-Guacamole uses the internal guacd port. Bare-metal installations manage guacd as a separate `remotelink-guacd.service`.
-
 The service publishes TCP `18080`. Compose persists all users,
 connections, credentials, and audit data in the `remotelink-state` volume. The default
 certificate is `/etc/remotelink/tls/fullchain.pem` with its key at `/etc/remotelink/tls/privkey.pem`.
@@ -223,9 +215,9 @@ server keeps HTML revalidated while serving versioned static assets with a
 one-year immutable cache, so upgrades do not reuse stale browser code.
 
 For a fresh Ubuntu/Debian host, run the interactive one-click installer from the
-repository checkout. It installs build dependencies and Podman, builds and tests RemoteLink,
-creates encrypted credentials and a self-signed TLS certificate, and starts both
-`remotelink.service` and the separate `remotelink-guacd.service`. Running it again updates the binaries while preserving existing
+repository checkout. It installs build dependencies, builds and tests RemoteLink,
+creates encrypted credentials and a self-signed TLS certificate, and starts
+`remotelink.service`. Running it again updates the binaries while preserving existing
 configuration, credentials, and user data.
 
 ```bash

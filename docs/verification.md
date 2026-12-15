@@ -52,9 +52,9 @@ The LAN release is verified with the following gates:
     that resolution, H.264 bitrate/frame-rate limit, wallpaper, font smoothing,
     full-window drag, animations, desktop composition, audio, printing, files,
     and clipboard match the saved values.
-23. Create a new Guacamole session and verify the shared visual/resource
-    settings plus image-format preference, DPI, and resize behavior. Confirm
-    that both RDP backends use only the gateway HTTPS/WSS port.
+23. Upgrade a registry containing a legacy Guacamole target. Verify that
+    the target retains its ID and permissions, appears as FreeRDP, and opens
+    the standard RDP session page. Confirm the retired proxy is stopped.
 
 Do not put access tokens or RDP passwords into this file, command history,
 screenshots, source files, or test fixtures.

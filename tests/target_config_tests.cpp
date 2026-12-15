@@ -38,11 +38,14 @@ int main() {
     assert(targets[0].rdp.video_bitrate == 4000000);
     assert(targets[0].rdp.redirect_clipboard);
 
-    const std::string guacamole = R"({"targets":[{"id":"legacy-server","name":"Legacy Server","rdpBackend":"guacamole","host":"10.0.0.1","username":"admin","passwordEnv":"REMOTELINK_TEST_TARGET_PASSWORD"}]})";
-    std::ofstream(path) << guacamole;
-    const auto guacamole_targets = remotelink::load_targets(path.string(), "10.0.0.1");
-    assert(guacamole_targets.size() == 1);
-    assert(guacamole_targets[0].rdp_backend == "guacamole");
+    const std::string legacy = R"({"targets":[{"id":"legacy-server","name":"Legacy Server","rdpBackend":"guacamole","guacamoleDpi":144,"allowFiles":false,"host":"10.0.0.1","username":"admin","passwordEnv":"REMOTELINK_TEST_TARGET_PASSWORD"}]})";
+    std::ofstream(path) << legacy;
+    const auto legacy_targets = remotelink::load_targets(path.string(), "10.0.0.1");
+    assert(legacy_targets.size() == 1);
+    assert(legacy_targets[0].rdp_backend == "freerdp");
+    assert(legacy_targets[0].id == "legacy-server");
+    assert(legacy_targets[0].rdp.password == "secret");
+    assert(!legacy_targets[0].allow_files);
 
     const auto secret_path = std::filesystem::temp_directory_path() / "remotelink-target-secret.txt";
     std::ofstream(secret_path) << "file-secret\n";

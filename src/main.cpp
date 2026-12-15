@@ -241,7 +241,6 @@ std::vector<remotelink::TargetConfig> load_managed_connections(
         remotelink::TargetConfig target;
         target.id = item.value("id", ""); target.name = item.value("name", "");
         target.group = item.value("group", "默认分组");
-        target.rdp_backend = item.value("rdpBackend", "freerdp");
         target.rdp.hostname = item.value("host", "");
         target.rdp.port = static_cast<std::uint16_t>(item.value("port", 3389));
         target.rdp.username = item.value("username", "");
@@ -266,11 +265,8 @@ std::vector<remotelink::TargetConfig> load_managed_connections(
         target.rdp.desktop_composition = item.value("desktopComposition", true);
         target.rdp.video_bitrate = item.value("videoBitrate", 4000000U);
         target.rdp.max_fps = item.value("maxFps", 30U);
-        target.guacamole_dpi = item.value("guacamoleDpi", 96U);
-        target.guacamole_image_format = item.value("guacamoleImageFormat", "webp");
-        target.guacamole_resize_method = item.value("guacamoleResizeMethod", "display-update");
         if (target.id.empty() || target.name.empty() || target.rdp.hostname.empty() ||
-            (target.rdp_backend != "freerdp" && target.rdp_backend != "guacamole") ||
+            !remotelink::valid_stored_rdp_backend(item.value("rdpBackend", "freerdp")) ||
             !remotelink::host_is_allowed(target.rdp.hostname, allowed_hosts))
             throw std::runtime_error("invalid managed connection: " + target.id);
         result.push_back(std::move(target));
@@ -307,10 +303,7 @@ void save_managed_connections(const std::filesystem::path& path,
             {"wallpaper", target.rdp.show_wallpaper}, {"fontSmoothing", target.rdp.font_smoothing},
             {"fullWindowDrag", target.rdp.full_window_drag}, {"menuAnimations", target.rdp.menu_animations},
             {"desktopComposition", target.rdp.desktop_composition},
-            {"videoBitrate", target.rdp.video_bitrate}, {"maxFps", target.rdp.max_fps},
-            {"guacamoleDpi", target.guacamole_dpi},
-            {"guacamoleImageFormat", target.guacamole_image_format},
-            {"guacamoleResizeMethod", target.guacamole_resize_method}});
+            {"videoBitrate", target.rdp.video_bitrate}, {"maxFps", target.rdp.max_fps}});
     }
     const auto temporary = path.string() + ".tmp";
     { std::ofstream output(temporary, std::ios::trunc); output << data.dump(2) << '\n';
@@ -670,7 +663,6 @@ int main() {
     }
     if (!telnet_activity.empty()) save_vnc_activity(telnet_activity_path, telnet_activity);
     remotelink::VncTicketStore vnc_tickets;
-    remotelink::VncTicketStore guacamole_tickets;
     std::mutex vnc_bridges_mutex;
     std::unordered_map<std::string, VncBridgeLease> vnc_bridges;
     std::jthread vnc_bridge_reaper([&vnc_bridges, &vnc_bridges_mutex](std::stop_token stop) {
@@ -787,9 +779,6 @@ int main() {
             std::erase_if(telnet_bridges, [now](const auto& item) { return item.second.expires_at <= now; });
         }
     });
-    http.set_guacamole_ticket_handler([&guacamole_tickets](const std::string& ticket) {
-        return guacamole_tickets.consume(ticket);
-    });
     http.set_ssh_session_observer([&ssh_bridges, &ssh_bridges_mutex,
                                    &ssh_activity,&ssh_activity_mutex,&ssh_activity_path](
         const remotelink::VncDestination& destination, bool connected) {
@@ -867,7 +856,6 @@ int main() {
                           &connection_secrets_path,
                           &vnc_connections, &vnc_connections_mutex, &vnc_connections_path,
                           &vnc_connection_secrets_path, &vnc_ca_path, &vnc_tickets,
-                          &guacamole_tickets,
                           &vnc_bridges, &vnc_bridges_mutex,
                           &vnc_activity, &vnc_activity_mutex,
                           &ssh_connections, &ssh_connections_mutex, &ssh_connections_path,
@@ -933,68 +921,6 @@ int main() {
                     {"files", target.allow_files}, {"clipboard", target.rdp.redirect_clipboard}});
             }
             response.body = json{{"targets", std::move(targets)}}.dump();
-            return response;
-        }
-        if (request.method == "POST" && request.path == "/api/guacamole/sessions") {
-            const auto payload = json::parse(request.body, nullptr, false);
-            const std::string target_id = payload.is_object() ? payload.value("targetId", "") : "";
-            std::vector<std::string> allowed;
-            bool administrator = false;
-            { std::lock_guard lock(users_mutex);
-              administrator = *user_identity == 0;
-              allowed = users[*user_identity].allowed_targets; }
-            if (!administrator && std::find(allowed.begin(), allowed.end(), target_id) == allowed.end()) {
-                response.status = 403;
-                response.body = json{{"error", "target not authorized"}}.dump();
-                return response;
-            }
-            const auto target = std::find_if(target_catalog.begin(), target_catalog.end(),
-                [&](const auto& item) { return item.id == target_id; });
-            if (target == target_catalog.end()) {
-                response.status = 404;
-                response.body = json{{"error", "RDP target not found"}}.dump();
-                return response;
-            }
-            if (target->rdp_backend != "guacamole") {
-                response.status = 409;
-                response.body = json{{"error", "target is configured for FreeRDP"}}.dump();
-                return response;
-            }
-            auto width = payload.value("width", target->rdp.width);
-            auto height = payload.value("height", target->rdp.height);
-            const bool enable_printing = payload.value("printer", true) && target->allow_printing;
-            const bool enable_drive = payload.value("files", false) && target->allow_files;
-            const bool enable_audio = payload.value("sound", true) && target->allow_audio;
-            const bool enable_clipboard = payload.value("clipboard", true) && target->rdp.redirect_clipboard;
-            const auto requested_dpi = payload.value("guacamoleDpi", target->guacamole_dpi);
-            const auto requested_format = payload.value("guacamoleFormat", target->guacamole_image_format);
-            const auto requested_resize = payload.value("guacamoleResize", target->guacamole_resize_method);
-            const auto guacamole_dpi = std::clamp<std::uint32_t>(requested_dpi, 72, 240);
-            const std::string guacamole_format =
-                (requested_format == "png" || requested_format == "jpeg") ? requested_format : "webp";
-            const std::string guacamole_resize =
-                (requested_resize == "reconnect" || requested_resize == "none")
-                    ? requested_resize : "display-update";
-            if (width < 640 || width > 7680) width = target->rdp.width;
-            if (height < 480 || height > 4320) height = target->rdp.height;
-            const auto ticket = guacamole_tickets.issue({
-                .target_id = target->id, .target_name = target->name,
-                .username = target->rdp.username, .hostname = target->rdp.hostname,
-                .port = target->rdp.port, .password = target->rdp.password,
-                .domain = target->rdp.domain, .width = width, .height = height,
-                .user_identity = *user_identity, .enable_printing = enable_printing,
-                .enable_drive = enable_drive, .enable_audio = enable_audio,
-                .enable_clipboard = enable_clipboard,
-                .show_wallpaper = payload.value("wallpaper", true),
-                .font_smoothing = payload.value("fontSmoothing", true),
-                .full_window_drag = payload.value("fullWindowDrag", true),
-                .menu_animations = payload.value("menuAnimations", false),
-                .desktop_composition = payload.value("desktopComposition", true),
-                .dpi = guacamole_dpi, .image_format = guacamole_format,
-                .resize_method = guacamole_resize});
-            response.body = json{{"ticket", ticket},
-                {"websocketUrl", "/guacamole/ws?ticket=" + ticket},
-                {"expiresIn", 30}}.dump();
             return response;
         }
         if (request.method == "GET" && request.path == "/api/telnet/targets") {
@@ -1604,13 +1530,12 @@ int main() {
                 if (name.empty() || name.size() > 128 || group.empty() || group.size() > 64 || host.empty() || host.size() > 255 ||
                     port < 1 || port > 65535 || username.empty() || username.size() > 256 ||
                     password.empty() || password.size() > 4096 ||
-                    (backend != "freerdp" && backend != "guacamole") ||
+                    backend != "freerdp" ||
                     !remotelink::host_is_allowed(host, allowed_hosts)) {
                     response.status = 400; response.body = json{{"error", "invalid connection"}}.dump(); return response;
                 }
                 remotelink::TargetConfig target;
                 target.id = id; target.name = name; target.group = group; target.rdp.hostname = host;
-                target.rdp_backend = backend;
                 target.rdp.port = static_cast<std::uint16_t>(port);
                 target.rdp.username = username; target.rdp.password = password;
                 target.rdp.width = payload.value("width", 1920U);
@@ -1628,14 +1553,10 @@ int main() {
                 target.rdp.desktop_composition = payload.value("desktopComposition", true);
                 target.rdp.video_bitrate = payload.value("videoBitrate", 4000000U);
                 target.rdp.max_fps = payload.value("maxFps", 30U);
-                target.guacamole_dpi = payload.value("guacamoleDpi", 96U);
-                target.guacamole_image_format = payload.value("guacamoleImageFormat", "webp");
-                target.guacamole_resize_method = payload.value("guacamoleResizeMethod", "display-update");
                 if (target.rdp.width < 640 || target.rdp.width > 7680 ||
                     target.rdp.height < 480 || target.rdp.height > 4320 ||
                     target.rdp.max_fps < 10 || target.rdp.max_fps > 60 ||
-                    target.rdp.video_bitrate < 500000 || target.rdp.video_bitrate > 20000000 ||
-                    target.guacamole_dpi < 72 || target.guacamole_dpi > 240) {
+                    target.rdp.video_bitrate < 500000 || target.rdp.video_bitrate > 20000000) {
                     response.status = 400; response.body = json{{"error", "invalid dimensions"}}.dump(); return response;
                 }
                 managed_targets.push_back(target); target_catalog.push_back(target);
@@ -1670,13 +1591,12 @@ int main() {
                 if (name.empty() || name.size() > 128 || group.empty() || group.size() > 64 || host.empty() || host.size() > 255 ||
                     port < 1 || port > 65535 || username.empty() || username.size() > 256 ||
                     password.size() > 4096 || (password.empty() && managed->rdp.password.empty()) ||
-                    (backend != "freerdp" && backend != "guacamole") ||
+                    backend != "freerdp" ||
                     !remotelink::host_is_allowed(host, allowed_hosts)) {
                     response.status = 400; response.body = json{{"error", "invalid connection"}}.dump(); return response;
                 }
                 auto updated = *managed;
                 updated.name = name; updated.group = group; updated.rdp.hostname = host;
-                updated.rdp_backend = backend;
                 updated.rdp.port = static_cast<std::uint16_t>(port);
                 updated.rdp.username = username;
                 if (!password.empty()) updated.rdp.password = password;
@@ -1695,14 +1615,10 @@ int main() {
                 updated.rdp.desktop_composition = payload.value("desktopComposition", updated.rdp.desktop_composition);
                 updated.rdp.video_bitrate = payload.value("videoBitrate", updated.rdp.video_bitrate);
                 updated.rdp.max_fps = payload.value("maxFps", updated.rdp.max_fps);
-                updated.guacamole_dpi = payload.value("guacamoleDpi", updated.guacamole_dpi);
-                updated.guacamole_image_format = payload.value("guacamoleImageFormat", updated.guacamole_image_format);
-                updated.guacamole_resize_method = payload.value("guacamoleResizeMethod", updated.guacamole_resize_method);
                 if (updated.rdp.width < 640 || updated.rdp.width > 7680 ||
                     updated.rdp.height < 480 || updated.rdp.height > 4320 ||
                     updated.rdp.max_fps < 10 || updated.rdp.max_fps > 60 ||
-                    updated.rdp.video_bitrate < 500000 || updated.rdp.video_bitrate > 20000000 ||
-                    updated.guacamole_dpi < 72 || updated.guacamole_dpi > 240) {
+                    updated.rdp.video_bitrate < 500000 || updated.rdp.video_bitrate > 20000000) {
                     response.status = 400; response.body = json{{"error", "invalid display settings"}}.dump(); return response;
                 }
                 *managed = updated; *catalog = updated;
@@ -2098,26 +2014,6 @@ int main() {
             const auto path = print_directory / name;
             return path;
         };
-        if (request.method == "POST" && request.path == "/api/admin/prints/upload") {
-            std::string name = percent_decode(request.file_name);
-            name = std::filesystem::path(name).filename().string();
-            if (name.empty()) name = "RemoteLink Print.pdf";
-            if (!std::filesystem::path(name).extension().string().ends_with("pdf")) name += ".pdf";
-            if (request.body.empty() || request.body.size() > 128ULL * 1024 * 1024) {
-                response.status = 400; response.body = json{{"error", "invalid print job"}}.dump(); return response;
-            }
-            std::error_code error; std::filesystem::create_directories(print_directory, error);
-            const auto stem = std::filesystem::path(name).stem().string();
-            auto path = print_directory / name;
-            for (unsigned suffix = 1; std::filesystem::exists(path, error); ++suffix)
-                path = print_directory / (stem + " (" + std::to_string(suffix) + ").pdf");
-            std::ofstream output(path, std::ios::binary | std::ios::trunc);
-            output.write(request.body.data(), static_cast<std::streamsize>(request.body.size()));
-            if (!output) { response.status = 500; response.body = json{{"error", "cannot save print job"}}.dump(); return response; }
-            output.close();
-            response.body = json{{"status", "stored"}, {"name", path.filename().string()}}.dump();
-            return response;
-        }
         if (request.method == "GET" && request.path == "/api/admin/prints") {
             json items = json::array();
             for (const auto& entry : print_jobs()) {
@@ -2207,10 +2103,7 @@ int main() {
                     {"menuAnimations", configured != target_catalog.end() && configured->rdp.menu_animations},
                     {"desktopComposition", configured == target_catalog.end() || configured->rdp.desktop_composition},
                     {"videoBitrate", configured == target_catalog.end() ? 4000000U : configured->rdp.video_bitrate},
-                    {"maxFps", configured == target_catalog.end() ? 30U : configured->rdp.max_fps},
-                    {"guacamoleDpi", configured == target_catalog.end() ? 96U : configured->guacamole_dpi},
-                    {"guacamoleImageFormat", configured == target_catalog.end() ? "webp" : configured->guacamole_image_format},
-                    {"guacamoleResizeMethod", configured == target_catalog.end() ? "display-update" : configured->guacamole_resize_method}
+                    {"maxFps", configured == target_catalog.end() ? 30U : configured->rdp.max_fps}
                 });
             }
             json events_json = json::array();

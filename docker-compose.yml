@@ -15,8 +15,6 @@ services:
       REMOTELINK_TLS_PRIVATE_KEY: /etc/remotelink/tls/privkey.pem
       REMOTELINK_TLS_CERT_IP: ${REMOTELINK_TLS_CERT_IP:-}
       REMOTELINK_ICE_ADVERTISED_ADDRESS: ${REMOTELINK_ICE_ADVERTISED_ADDRESS:-}
-      REMOTELINK_GUACD_HOST: 127.0.0.1
-      REMOTELINK_GUACD_PORT: "4822"
     volumes:
       - remotelink-state:/var/lib/remotelink
 

@@ -53,8 +53,6 @@ public:
     void set_telnet_ticket_handler(
         std::function<std::optional<VncDestination>(const std::string&)> handler);
     void set_telnet_session_observer(std::function<void(const VncDestination&, bool)> observer);
-    void set_guacamole_ticket_handler(
-        std::function<std::optional<VncDestination>(const std::string&)> handler);
 
 private:
     void run();
@@ -75,7 +73,6 @@ private:
     std::function<void(const VncDestination&, const std::string&)> ssh_control_handler_;
     std::function<std::optional<VncDestination>(const std::string&)> telnet_ticket_handler_;
     std::function<void(const VncDestination&, bool)> telnet_session_observer_;
-    std::function<std::optional<VncDestination>(const std::string&)> guacamole_ticket_handler_;
     std::jthread thread_;
 };
 

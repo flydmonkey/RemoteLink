@@ -67,10 +67,6 @@ bool SessionManager::start(const std::string& peer_id, const std::string& target
         [&](const TargetConfig& item) { return item.id == target_id; });
     if (target == targets.end()) { error = "unknown target"; return false; }
     const auto& template_target = *target;
-    if (template_target.rdp_backend != "freerdp") {
-        error = "target requires guacamole backend";
-        return false;
-    }
     auto rdp = template_target.rdp;
     (void)host;
     if (!username.empty()) rdp.username = username;

@@ -5,7 +5,6 @@ const pages = [
   "/connect.html", "/admin.html", "/settings.html", "/index.html",
   "/vnc.html", "/vnc-session.html", "/ssh.html", "/ssh-session.html",
   "/telnet.html", "/telnet-session.html", "/users.html",
-  "/guacamole-session.html",
 ];
 
 test("every Chinese source literal can be translated", async ({ page }) => {
@@ -26,11 +25,10 @@ test("every web module translates visible Chinese copy to English", async ({ pag
   await page.addInitScript(() => {
     localStorage.setItem("remotelink-language", "en");
     sessionStorage.setItem("remotelink-access-token", "i18n-audit");
-    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit", backend: location.pathname === "/guacamole-session.html" ? "guacamole" : "freerdp" }));
+    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit" }));
     sessionStorage.setItem("remotelink-vnc-session", JSON.stringify({ websocketUrl: "/vnc/ws?ticket=audit" }));
     sessionStorage.setItem("remotelink-ssh-session", JSON.stringify({ websocketUrl: "/ssh/ws?ticket=audit", targetId: "ssh-audit" }));
     sessionStorage.setItem("remotelink-telnet-session", JSON.stringify({ websocketUrl: "/telnet/ws?ticket=audit" }));
-    sessionStorage.setItem("remotelink-guacamole-session", JSON.stringify({ websocketUrl: "/guacamole/ws?ticket=audit" }));
   });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -83,11 +81,10 @@ test("every localized module has entries for every supported locale", async ({ p
   await page.addInitScript(() => {
     localStorage.setItem("remotelink-language", "zh-CN");
     sessionStorage.setItem("remotelink-access-token", "i18n-audit");
-    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit", backend: location.pathname === "/guacamole-session.html" ? "guacamole" : "freerdp" }));
+    sessionStorage.setItem("remotelink-session", JSON.stringify({ target: "rdp-audit", accessToken: "i18n-audit" }));
     sessionStorage.setItem("remotelink-vnc-session", JSON.stringify({ websocketUrl: "/vnc/ws?ticket=audit" }));
     sessionStorage.setItem("remotelink-ssh-session", JSON.stringify({ websocketUrl: "/ssh/ws?ticket=audit", targetId: "ssh-audit" }));
     sessionStorage.setItem("remotelink-telnet-session", JSON.stringify({ websocketUrl: "/telnet/ws?ticket=audit" }));
-    sessionStorage.setItem("remotelink-guacamole-session", JSON.stringify({ websocketUrl: "/guacamole/ws?ticket=audit" }));
   });
   await page.route("**/api/**", (route) => route.fulfill({ json: { username: "admin", name: "Administrator", admin: true, targets: [], connections: [], active: [], history: [], items: [], events: [], sessions: 0 } }));
   const missing = new Map();

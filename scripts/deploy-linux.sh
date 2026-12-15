@@ -2,6 +2,7 @@
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+build_dir="${BUILD_DIR:-${project_root}/build}"
 release_id="$(date -u +%Y%m%d%H%M%S)"
 backup_dir="/opt/remotelink/backups/${release_id}"
 
@@ -9,10 +10,11 @@ if [[ ${EUID} -ne 0 ]]; then echo "run as root" >&2; exit 1; fi
 bash "${project_root}/scripts/copy-novnc-core.sh"
 install -d -m 0755 "${backup_dir}"
 cp -a /opt/remotelink/bin /opt/remotelink/lib /opt/remotelink/web "${backup_dir}/"
-install -m 0755 "${project_root}/build/remotelink" /opt/remotelink/bin/remotelink
-install -m 0755 "${project_root}/build/libremotelink_core.so" /opt/remotelink/lib/libremotelink_core.so
-install -m 0755 "${project_root}/build/libremotelink_streaming.so" /opt/remotelink/lib/libremotelink_streaming.so
-cp -a "${project_root}/web/." /opt/remotelink/web/
+install -m 0755 "${build_dir}/remotelink" /opt/remotelink/bin/remotelink
+install -m 0755 "${build_dir}/libremotelink_core.so" /opt/remotelink/lib/libremotelink_core.so
+install -m 0755 "${build_dir}/libremotelink_streaming.so" /opt/remotelink/lib/libremotelink_streaming.so
+# Windows checkouts under WSL may report all web assets as world-writable.
+(umask 022; cp -a --no-preserve=mode,ownership "${project_root}/web/." /opt/remotelink/web/)
 
 # Migrate print jobs created before per-user print directories were introduced.
 # Only jobs with an explicit numeric owner marker are moved; unowned jobs stay
@@ -37,18 +39,7 @@ if [[ -d "${legacy_print_directory}" ]]; then
     shopt -u nullglob
 fi
 
-if command -v podman >/dev/null 2>&1; then
-    remotelink_uid="$(id -u remotelink)"
-    remotelink_gid="$(id -g remotelink)"
-    sed -e "s/@REMOTELINK_UID@/${remotelink_uid}/g" \
-        -e "s/@REMOTELINK_GID@/${remotelink_gid}/g" \
-        "${project_root}/deploy/remotelink-guacd.service" \
-        > /etc/systemd/system/remotelink-guacd.service
-    chmod 0644 /etc/systemd/system/remotelink-guacd.service
-    systemctl daemon-reload
-    systemctl enable remotelink-guacd.service
-    systemctl restart remotelink-guacd.service
-fi
 echo "${backup_dir}" > /opt/remotelink/previous-release
 systemctl restart remotelink
 systemctl is-active --quiet remotelink
+bash "${project_root}/scripts/retire-guacd.sh"
